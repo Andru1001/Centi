@@ -11,3 +11,8 @@ val PrimaryDark = Color(0xFFB8C3FF)
 val OnPrimaryDark = Color(0xFF0A1F8F)
 val PrimaryContainerDark = Color(0xFF2A3AA0)
 val SecondaryDark = Color(0xFFC3C5DD)
+
+val TypeTarea = Color(0xFF1E88E5)
+val TypeExamen = Color(0xFFE53935)
+val TypeCongreso = Color(0xFF43A047)
+val TypeOtro = Color(0xFFFB8C00)

@@ -27,4 +27,35 @@
     <string name="perm_test_reminder">Probar recordatorio (1 min)</string>
     <string name="perm_test_scheduled">Recordatorio de prueba programado para dentro de 1 minuto</string>
     <string name="perm_samsung_help">En Samsung: Ajustes › Aplicaciones › Agenda U › Batería › Sin restricciones, y comprueba que no esté en \'Aplicaciones en suspensión\'.</string>
+
+    <string name="nav_upcoming">Próximos</string>
+    <string name="nav_calendar">Calendario</string>
+    <string name="add_event">Añadir evento</string>
+    <string name="show_completed">Mostrar completados</string>
+    <string name="open_permissions">Permisos</string>
+    <string name="empty_upcoming">No hay eventos próximos</string>
+    <string name="empty_day">No hay eventos este día</string>
+    <string name="mark_completed">Marcar como completado</string>
+    <string name="prev_month">Mes anterior</string>
+    <string name="next_month">Mes siguiente</string>
+
+    <string name="edit_new_title">Nuevo evento</string>
+    <string name="edit_edit_title">Editar evento</string>
+    <string name="field_title">Título</string>
+    <string name="field_title_required">El título es obligatorio</string>
+    <string name="field_subject">Materia</string>
+    <string name="field_date">Fecha</string>
+    <string name="field_time">Hora</string>
+    <string name="field_notes">Notas</string>
+    <string name="field_completed">Completado</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_delete">Borrar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="delete_confirm_title">Borrar evento</string>
+    <string name="delete_confirm_text">Esta acción no se puede deshacer.</string>
+
+    <string name="warn_notifications">Las notificaciones están desactivadas; no recibirás recordatorios.</string>
+    <string name="warn_exact_alarms">Sin permiso de alarmas exactas, los recordatorios pueden retrasarse.</string>
+    <string name="warn_battery">Permite la app en segundo plano para que los recordatorios lleguen a tiempo.</string>
 </resources>
