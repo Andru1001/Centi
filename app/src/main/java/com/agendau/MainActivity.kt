@@ -4,13 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import com.agendau.ui.settings.PermissionsScreen
 import com.agendau.ui.theme.AgendaTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,12 +13,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AgendaTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                        Text("Agenda U")
-                    }
-                }
+                PermissionsScreen(onBack = {})
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_EVENT_ID = "eventId"
     }
 }

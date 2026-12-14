@@ -1,6 +1,7 @@
 package com.agendau
 
 import android.app.Application
+import kotlinx.coroutines.launch
 
 class AgendaApp : Application() {
     lateinit var container: AppContainer
@@ -9,5 +10,8 @@ class AgendaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.notificationHelper.createChannel()
+        // Idempotente: cubre forzar detención o que el sistema mate la app.
+        container.applicationScope.launch { container.repository.rescheduleAll() }
     }
 }

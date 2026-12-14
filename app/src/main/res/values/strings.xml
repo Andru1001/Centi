@@ -1,4 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Agenda U</string>
+
+    <string name="type_tarea">Tarea</string>
+    <string name="type_examen">Examen</string>
+    <string name="type_congreso">Congreso</string>
+    <string name="type_otro">Otro</string>
+
+    <string name="channel_name">Recordatorios</string>
+    <string name="channel_description">Avisos 2 días y 1 día antes de cada evento</string>
+    <string name="notif_in_days">En %1$d días: %2$s</string>
+    <string name="notif_tomorrow">Mañana: %1$s</string>
+    <string name="notif_mark_done">Marcar completado</string>
+    <string name="notif_test_title">Recordatorio de prueba</string>
+    <string name="notif_test_text">Los recordatorios funcionan correctamente.</string>
+
+    <string name="permissions_title">Permisos</string>
+    <string name="back">Volver</string>
+    <string name="perm_notifications">Notificaciones</string>
+    <string name="perm_exact_alarms">Alarmas exactas</string>
+    <string name="perm_battery">Segundo plano (batería)</string>
+    <string name="perm_granted">Concedido</string>
+    <string name="perm_missing">Falta</string>
+    <string name="perm_open_settings">Abrir ajustes</string>
+    <string name="perm_allow_background">Permitir en segundo plano</string>
+    <string name="perm_test_reminder">Probar recordatorio (1 min)</string>
+    <string name="perm_test_scheduled">Recordatorio de prueba programado para dentro de 1 minuto</string>
+    <string name="perm_samsung_help">En Samsung: Ajustes › Aplicaciones › Agenda U › Batería › Sin restricciones, y comprueba que no esté en \'Aplicaciones en suspensión\'.</string>
 </resources>
