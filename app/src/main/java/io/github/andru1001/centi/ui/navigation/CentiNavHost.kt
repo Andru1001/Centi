@@ -58,6 +58,8 @@ import io.github.andru1001.centi.ui.components.ComingSoonScreen
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskCompletionHost
 import io.github.andru1001.centi.ui.deck.DeckScreen
+import io.github.andru1001.centi.ui.grades.CourseDetailScreen
+import io.github.andru1001.centi.ui.grades.GradesScreen
 import io.github.andru1001.centi.ui.components.GradeDialog
 import io.github.andru1001.centi.ui.settings.SettingsScreen
 import io.github.andru1001.centi.ui.tasks.CompletionViewModel
@@ -67,10 +69,12 @@ object Routes {
     const val ALL = "todas"
     const val CALENDAR = "calendario"
     const val GRADES = "notas"
+    const val COURSE = "curso/{courseId}"
     const val IMPORT = "importar"
     const val EDIT = "editar?eventId={eventId}&pick={pick}"
     const val SETTINGS = "ajustes"
 
+    fun course(courseId: Long) = "curso/$courseId"
     fun edit(eventId: Long = -1L, pick: String = "") = "editar?eventId=$eventId&pick=$pick"
 }
 
@@ -200,10 +204,16 @@ fun CentiNavHost(
                 CalendarScreen(onEditEvent = { navController.navigate(Routes.edit(it)) })
             }
             composable(Routes.GRADES) {
-                ComingSoonScreen(
-                    title = stringResource(R.string.nav_grades),
-                    text = stringResource(R.string.soon_grades),
-                    legs = legs,
+                GradesScreen(onOpenCourse = { navController.navigate(Routes.course(it)) })
+            }
+            composable(
+                route = Routes.COURSE,
+                arguments = listOf(navArgument("courseId") { type = NavType.LongType }),
+            ) { entry ->
+                CourseDetailScreen(
+                    courseId = entry.arguments?.getLong("courseId") ?: -1L,
+                    onBack = { navController.popBackStack() },
+                    onEditEvent = { navController.navigate(Routes.edit(it)) },
                 )
             }
             composable(Routes.IMPORT) {

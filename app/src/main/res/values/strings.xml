@@ -50,7 +50,6 @@
     <string name="fab_import">Importar sílabo (PDF)</string>
     <string name="fab_photo">Desde foto o PDF</string>
     <string name="soon_title">Próximamente</string>
-    <string name="soon_grades">Aquí verás tus notas por curso, el promedio ponderado y las patas de Centi.</string>
     <string name="soon_import">Pronto podrás importar el sílabo en PDF y crear todas las cartas de una vez.</string>
     <string name="add_event">Añadir carta</string>
     <string name="mark_completed">Marcar como hecha</string>
