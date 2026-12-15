@@ -26,7 +26,7 @@ val LocalTaskCompletion = staticCompositionLocalOf<TaskCompletionHost> {
 }
 
 /**
- * Devuelve la acción "marcar como hecha": háptica, estado HECHA, petición de nota si la carta
+ * Devuelve la acción "marcar como hecha": háptica, estado HECHA, petición de nota si la tarea
  * es académica con peso en % y Snackbar con "Deshacer".
  */
 @Composable
@@ -43,7 +43,7 @@ fun rememberCompleteTask(): (Event) -> Unit {
             completion.scope.launch {
                 completion.host.currentSnackbarData?.dismiss()
                 val result = completion.host.showSnackbar(
-                    message = "“${event.title}” hecha · ¡+1 pata!",
+                    message = "“${event.title}” hecha",
                     actionLabel = "Deshacer",
                     duration = SnackbarDuration.Long,
                 )

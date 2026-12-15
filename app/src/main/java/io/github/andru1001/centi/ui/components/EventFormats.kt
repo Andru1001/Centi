@@ -9,7 +9,7 @@ import io.github.andru1001.centi.util.ValueFormats
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 
-/** Color de acento de una carta: el de su curso; sin curso, el primario o el de eventos. */
+/** Color de acento de una tarea: el de su curso; sin curso, el primario o el de eventos. */
 @Composable
 fun accentFor(event: Event, course: Course?): Color {
     val centi = LocalCentiColors.current
@@ -20,7 +20,7 @@ fun accentFor(event: Event, course: Course?): Color {
     }
 }
 
-/** Esquina de la carta: (grande, pequeño). */
+/** Esquina de la tarjeta: (grande, pequeño). */
 fun Event.corner(): Pair<String, String> =
     ValueFormats.corner(valueKind, value, valueOf, type.isAcademic, type.abbr)
 

@@ -26,7 +26,7 @@ class CourseRepository(
     suspend fun saveCourse(c: Course): Long =
         if (c.id == 0L) courseDao.insert(c) else { courseDao.update(c); c.id }
 
-    /** Sus cartas quedan sin curso. */
+    /** Sus tareas quedan sin curso. */
     suspend fun deleteCourse(c: Course) = db.withTransaction {
         eventDao.detachCourse(c.id)
         courseDao.delete(c)

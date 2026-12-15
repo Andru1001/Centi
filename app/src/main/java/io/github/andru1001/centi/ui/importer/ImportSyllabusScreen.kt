@@ -69,7 +69,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.centi.CentiBubble
 import io.github.andru1001.centi.centi.CentiMessage
-import io.github.andru1001.centi.centi.CentiView
+import io.github.andru1001.centi.centi.AnimatedCenti
+import io.github.andru1001.centi.centi.CentiMode
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.ui.components.ColorPicker
@@ -107,7 +108,6 @@ fun ImportSyllabusScreen(
     viewModel: ImportSyllabusViewModel = viewModel(factory = ImportSyllabusViewModel.Factory),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val legs by LocalTaskCompletion.current.vm.legs.collectAsStateWithLifecycle()
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) onClose() else viewModel.onPicked(uri)
@@ -118,7 +118,6 @@ fun ImportSyllabusScreen(
 
     ImportSyllabusContent(
         ui = ui,
-        legs = legs,
         actions = ImportActions(
             onBack = onClose,
             onOcr = viewModel::retryWithOcr,
@@ -137,7 +136,7 @@ fun ImportSyllabusScreen(
 }
 
 @Composable
-fun ImportSyllabusContent(ui: ImportUi, legs: Int, actions: ImportActions) {
+fun ImportSyllabusContent(ui: ImportUi, actions: ImportActions) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -159,7 +158,7 @@ fun ImportSyllabusContent(ui: ImportUi, legs: Int, actions: ImportActions) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     ) {
                         Text(
-                            if (ui.createCount == 1) "Crear 1 carta" else "Crear ${ui.createCount} cartas",
+                            if (ui.createCount == 1) "Crear 1 tarea" else "Crear ${ui.createCount} tareas",
                             modifier = Modifier.padding(vertical = 6.dp),
                         )
                     }
@@ -171,40 +170,39 @@ fun ImportSyllabusContent(ui: ImportUi, legs: Int, actions: ImportActions) {
             when (ui.status) {
                 ImportStatus.PICKING -> Unit
                 ImportStatus.READING -> Message(
-                    legs = legs,
+                    baseMode = CentiMode.WALK,
                     title = "Leyendo el sílabo…",
                     text = if (ui.usedOcr) "Estoy usando OCR, puede tardar un poco." else "",
                 ) {}
                 ImportStatus.NO_TABLE -> Message(
-                    legs = legs,
                     title = "No encontré la tabla de evaluación en este PDF.",
                     text = "",
                 ) {
                     if (!ui.usedOcr) {
                         Button(onClick = actions.onOcr) { Text("Intentar con OCR") }
                     }
-                    OutlinedButton(onClick = actions.onManual) { Text("Crear cartas a mano") }
+                    OutlinedButton(onClick = actions.onManual) { Text("Crear tareas a mano") }
                 }
-                ImportStatus.ERROR -> Message(legs = legs, title = ui.errorMessage, text = "") {
+                ImportStatus.ERROR -> Message(title = ui.errorMessage, text = "") {
                     if (!ui.usedOcr && ui.errorMessage.startsWith("No pude")) {
                         Button(onClick = actions.onOcr) { Text("Intentar con OCR") }
                     }
                     OutlinedButton(onClick = actions.onBack) { Text(stringResource(R.string.back)) }
                 }
-                ImportStatus.REVIEW -> Review(ui, legs, actions)
+                ImportStatus.REVIEW -> Review(ui, actions)
             }
         }
     }
 }
 
 @Composable
-private fun Message(legs: Int, title: String, text: String, buttons: @Composable () -> Unit) {
+private fun Message(baseMode: CentiMode = CentiMode.IDLE, title: String, text: String, buttons: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CentiView(legs = legs, modifier = Modifier.size(160.dp, 90.dp))
+        AnimatedCenti(width = 160.dp, baseMode = baseMode)
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (text.isNotEmpty()) {
             Text(
@@ -220,7 +218,7 @@ private fun weightText(w: Double): String =
     if (w % 1.0 == 0.0) "${w.toInt()}%" else "${"%.1f".format(java.util.Locale.ROOT, w).replace('.', ',')}%"
 
 @Composable
-private fun Review(ui: ImportUi, legs: Int, actions: ImportActions) {
+private fun Review(ui: ImportUi, actions: ImportActions) {
     var editing by remember { mutableStateOf<Int?>(null) }
     var pickingDate by remember { mutableStateOf<Int?>(null) }
 
@@ -236,8 +234,8 @@ private fun Review(ui: ImportUi, legs: Int, actions: ImportActions) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (ui.code.isNotEmpty()) "Sílabo ${ui.code} · revisa y crea las cartas de una vez"
-                    else "Revisa y crea las cartas de una vez",
+                    text = if (ui.code.isNotEmpty()) "Sílabo ${ui.code} · revisa y crea las tareas de una vez"
+                    else "Revisa y crea las tareas de una vez",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -248,7 +246,7 @@ private fun Review(ui: ImportUi, legs: Int, actions: ImportActions) {
                     Gap(12)
                     Text(
                         text = "Este curso ya tiene ${ui.duplicates} " +
-                            (if (ui.duplicates == 1) "carta" else "cartas") +
+                            (if (ui.duplicates == 1) "tarea" else "tareas") +
                             " de este sílabo. Las dejé desmarcadas.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
@@ -288,11 +286,11 @@ private fun Review(ui: ImportUi, legs: Int, actions: ImportActions) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CentiView(legs = legs, modifier = Modifier.size(72.dp, 44.dp))
+                AnimatedCenti(width = 64.dp)
                 CentiBubble(
                     message = CentiMessage(
                         "IMPORT",
-                        "Las fechas son el viernes de cada semana. Si el profe confirma el día, lo cambias en la carta.",
+                        "Las fechas son el viernes de cada semana. Si el profe confirma el día, lo cambias en la tarea.",
                     ),
                     onNext = {},
                     onHide = {},
@@ -575,17 +573,17 @@ private val previewUi = ImportUi(
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun ImportReviewPreviewLight() {
-    CentiTheme(darkTheme = false) { ImportSyllabusContent(previewUi, legs = 34, actions = ImportActions()) }
+    CentiTheme(darkTheme = false) { ImportSyllabusContent(previewUi, actions = ImportActions()) }
 }
 
 @Preview(showBackground = true, heightDp = 900, backgroundColor = 0xFF141218)
 @Composable
 private fun ImportReviewPreviewDark() {
-    CentiTheme(darkTheme = true) { ImportSyllabusContent(previewUi, legs = 34, actions = ImportActions()) }
+    CentiTheme(darkTheme = true) { ImportSyllabusContent(previewUi, actions = ImportActions()) }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun ImportNoTablePreview() {
-    CentiTheme { ImportSyllabusContent(ImportUi(status = ImportStatus.NO_TABLE), legs = 5, actions = ImportActions()) }
+    CentiTheme { ImportSyllabusContent(ImportUi(status = ImportStatus.NO_TABLE), actions = ImportActions()) }
 }

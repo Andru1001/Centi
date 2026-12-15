@@ -12,7 +12,7 @@ import java.time.ZonedDateTime
 val ALL_REMINDER_OFFSETS = listOf(7, 3, 2, 1)
 val REMINDER_TIME: LocalTime = LocalTime.of(9, 0)
 
-/** Días de aviso según el peso de la carta (REQ §9). */
+/** Días de aviso según el peso de la tarea (REQ §9). */
 fun reminderOffsets(type: EventType, valueKind: ValueKind, value: Double?, weighted: Boolean): List<Int> = when {
     !weighted -> listOf(2, 1)
     !type.isAcademic -> listOf(1)

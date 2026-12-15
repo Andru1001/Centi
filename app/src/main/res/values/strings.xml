@@ -4,7 +4,7 @@
 
 
     <string name="channel_name">Recordatorios</string>
-    <string name="channel_description">Avisos antes de cada carta según su peso</string>
+    <string name="channel_description">Avisos antes de cada tarea según su peso</string>
     <string name="notif_in_days">En %1$d días: %2$s</string>
     <string name="notif_tomorrow">Mañana: %1$s</string>
     <string name="notif_mark_done">Hecha</string>
@@ -20,7 +20,7 @@
     <string name="weighted_title">Avisos según el peso</string>
     <string name="weighted_help">Exámenes de 25 % o más: 7, 3 y 1 día antes. Desactivado: 2 y 1 día antes para todo</string>
     <string name="cycles_title">Ciclos</string>
-    <string name="cycles_help">El ciclo actual sirve para convertir \"Semana 7\" en una fecha y para contar las patas de Centi.</string>
+    <string name="cycles_help">El ciclo actual sirve para convertir \"Semana 7\" en una fecha.</string>
     <string name="cycle_current">actual</string>
     <string name="cycle_make_current">Marcar como actual</string>
     <string name="cycle_new">Nuevo ciclo</string>
@@ -40,18 +40,16 @@
     <string name="perm_test_scheduled">Recordatorio de prueba programado para dentro de 1 minuto</string>
     <string name="perm_samsung_help">En Samsung: Ajustes › Aplicaciones › Centi › Batería › Sin restricciones, y comprueba que no esté en \'Aplicaciones en suspensión\'.</string>
 
-    <string name="nav_deck">Mazo</string>
+    <string name="nav_deck">Inicio</string>
     <string name="nav_all">Todas</string>
     <string name="nav_calendar">Calendario</string>
     <string name="nav_grades">Notas</string>
     <string name="show_done">Mostrar hechas</string>
     <string name="section_done">Hechas</string>
-    <string name="fab_new">Nueva carta</string>
+    <string name="fab_new">Nueva tarea</string>
     <string name="fab_import">Importar sílabo (PDF)</string>
     <string name="fab_photo">Desde foto o PDF</string>
-    <string name="soon_title">Próximamente</string>
-    <string name="soon_import">Pronto podrás importar el sílabo en PDF y crear todas las cartas de una vez.</string>
-    <string name="add_event">Añadir carta</string>
+    <string name="add_event">Añadir tarea</string>
     <string name="mark_completed">Marcar como hecha</string>
     <string name="action_edit">Editar</string>
     <string name="deck_empty_title">Nada pendiente</string>
@@ -69,8 +67,8 @@
     <string name="prev_month">Mes anterior</string>
     <string name="next_month">Mes siguiente</string>
 
-    <string name="edit_new_title">Nueva carta</string>
-    <string name="edit_edit_title">Editar carta</string>
+    <string name="edit_new_title">Nueva tarea</string>
+    <string name="edit_edit_title">Editar tarea</string>
     <string name="field_title">Título</string>
     <string name="field_title_required">El título es obligatorio</string>
     <string name="field_course">Curso</string>
@@ -87,7 +85,7 @@
     <string name="action_delete">Borrar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_accept">Aceptar</string>
-    <string name="delete_confirm_title">Borrar carta</string>
+    <string name="delete_confirm_title">Borrar tarea</string>
     <string name="delete_confirm_text">Esta acción no se puede deshacer.</string>
 
     <string name="photo_pick">Elegir foto</string>

@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Estado compartido por las pestañas Mazo y Todas. */
+/** Estado compartido por las pestañas Inicio y Todas. */
 data class TasksUi(
     /** Pendientes ordenadas por fecha y hora (las vencidas primero). */
     val pending: List<Event> = emptyList(),
@@ -32,7 +32,7 @@ data class TasksUi(
     val done: List<Event> = emptyList(),
     val courses: Map<Long, Course> = emptyMap(),
     val cycle: Cycle? = null,
-    val legs: Int = 0,
+    val doneInCycle: Int = 0,
     val today: LocalDate = LocalDate.now(),
     val now: LocalDateTime = LocalDateTime.now(),
     val risks: List<CourseRisk> = emptyList(),
@@ -70,7 +70,7 @@ class TasksViewModel(
             done = events.filter { it.isDone }.sortedByDescending { it.completedAt ?: 0L },
             courses = byId,
             cycle = cycle,
-            legs = legsCount(events, cycle),
+            doneInCycle = doneInCycleCount(events, cycle),
             today = now.toLocalDate(),
             now = now,
             risks = computeRisks(courses, events, cycle),

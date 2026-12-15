@@ -54,7 +54,7 @@ Cómo trabajar (igual que en v3):
    - `centi/CentiSprites.kt`: `internal val CENTI_DRAWABLES: IntArray = intArrayOf(R.drawable.centi_seg00, …)` en el mismo orden.
    - Ambos con la cabecera “Generado por … No editar a mano”.
 2. `centi/CentiSpriteCache.kt` (Android): `object CentiSpriteCache { fun get(res: Resources): List<ImageBitmap> }` con `@Volatile` + `synchronized`; carga una sola vez con `ImageBitmap.imageResource(res, id)` (la función no composable de `androidx.compose.ui.res`). Se comparte entre todas las instancias de Centi.
-3. **`CentiRigTest`** `[puro]`: 29 piezas; 12 segmentos con `seg` 0..11 sin repetir; 2 antenas en el segmento 0 (índices 0 y 1); 13 patas; nombres únicos que casan con `^centi_[a-z0-9_]+$`; todas las piezas dentro de `[0, 520] × [0, 400]`; las patas y antenas tienen `attach` distinto de `pivot`; y cada `name` tiene su `.png` en `src/main/res/drawable-nodpi/` (probar `File("src/main/res/drawable-nodpi")` y, si no existe, `File("app/src/main/res/drawable-nodpi")`, para que funcione en Gradle y con kotlinc desde la raíz).
+3. **`CentiRigTest`** `[puro]`: 29 piezas; 12 segmentos con `seg` 0..11 sin repetir; 2 antenas en el segmento 0 (índices 0 y 1); 15 piernas; nombres únicos que casan con `^centi_[a-z0-9_]+$`; todas las piezas dentro de `[0, 520] × [0, 400]`; las patas y antenas tienen `attach` distinto de `pivot`; y cada `name` tiene su `.png` en `src/main/res/drawable-nodpi/` (probar `File("src/main/res/drawable-nodpi")` y, si no existe, `File("app/src/main/res/drawable-nodpi")`, para que funcione en Gradle y con kotlinc desde la raíz).
 
 ### 3.2 Movimiento `[puro]` (`centi/CentiMotion.kt`, H1)
 

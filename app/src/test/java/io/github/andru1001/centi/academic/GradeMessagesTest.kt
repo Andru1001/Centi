@@ -9,9 +9,9 @@ class GradeMessagesTest {
 
     @Test
     fun withoutGrades() {
-        assertEquals("Aún sin notas · 5 cartas pendientes", GradeMessages.courseLine(g(), 5).text)
-        assertEquals("Aún sin notas · 1 carta pendiente", GradeMessages.courseLine(g(50.0 to null), 1).text)
-        assertEquals("Aún sin notas · 0 cartas pendientes", GradeMessages.courseLine(g(50.0 to null, 50.0 to null), 0).text)
+        assertEquals("Aún sin notas · 5 tareas pendientes", GradeMessages.courseLine(g(), 5).text)
+        assertEquals("Aún sin notas · 1 tarea pendiente", GradeMessages.courseLine(g(50.0 to null), 1).text)
+        assertEquals("Aún sin notas · 0 tareas pendientes", GradeMessages.courseLine(g(50.0 to null, 50.0 to null), 0).text)
     }
 
     @Test

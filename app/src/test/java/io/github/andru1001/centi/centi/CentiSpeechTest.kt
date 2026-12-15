@@ -16,10 +16,10 @@ class CentiSpeechTest {
         now: LocalDateTime = this.now,
         done: Int? = null,
         risks: List<CourseRisk> = emptyList(),
-    ) = SpeechContext(now, pending, legs = 10, justCompletedLegs = done, risks = risks)
+    ) = SpeechContext(now, pending, justCompletedCount = done, risks = risks)
 
     private fun task(title: String, due: LocalDate, w: Double? = null, type: EventType = EventType.PR) =
-        SpeechTask(title, "TECNO", type, due, w)
+        SpeechTask(title = title, courseShort = "TECNO", type = type, due = due, weightPercent = w)
 
     @Test
     fun overdueThenToday() {
@@ -41,13 +41,11 @@ class CentiSpeechTest {
     }
 
     @Test
-    fun doneAndMilestone() {
+    fun done() {
         val d = CentiSpeech.messages(ctx(done = 35))
         assertEquals("DONE", d[0].key)
         assertTrue(d[0].text.contains("35"))
-        val m = CentiSpeech.messages(ctx(done = 25))
-        assertEquals("MILESTONE", m[0].key)
-        assertTrue(m[0].text, m[0].text.contains("gorra"))
+        assertEquals(BubbleAction.NEXT, d[0].action)
     }
 
     @Test
@@ -89,5 +87,21 @@ class CentiSpeechTest {
     fun freeWeek() {
         val m = CentiSpeech.messages(ctx(listOf(task("Informe 9", LocalDate.of(2026, 10, 25)))))
         assertEquals("FREE_WEEK", m[0].key)
+    }
+
+    @Test
+    fun noForbiddenWords() {
+        val bad = Regex("(?i)\\b(mazo|cartas?|patas?)\\b")
+        val contexts = listOf(
+            ctx(),
+            ctx(done = 25),
+            ctx(listOf(task("Informe 1", LocalDate.of(2026, 10, 4)), task("Práctica 2", LocalDate.of(2026, 10, 6), 5.0))),
+            ctx(listOf(task("Examen", LocalDate.of(2026, 10, 10), 30.0, EventType.EE)), risks = listOf(CourseRisk("Suelos", 14.0))),
+            ctx(listOf(task("Informe 9", LocalDate.of(2026, 10, 25)))),
+        )
+        for (day in 0L until 14L) for (hour in listOf(8, 15, 21)) for (c in contexts) {
+            val c2 = c.copy(now = now.plusDays(day).withHour(hour))
+            for (m in CentiSpeech.messages(c2)) assertFalse(m.text, bad.containsMatchIn(m.text))
+        }
     }
 }

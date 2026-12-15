@@ -18,7 +18,6 @@ import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.ValueKind
-import io.github.andru1001.centi.ui.tasks.legsCount
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -52,7 +51,9 @@ data class GradesUi(
     val cards: List<CourseCardUi> = emptyList(),
     val average: Double? = null,
     val averageCount: Int = 0,
-    val legs: Int = 0,
+    val doneCount: Int = 0,
+    val totalCount: Int = 0,
+    val courseCount: Int = 0,
 ) {
     val usedColors: Set<Int> get() = cards.map { it.course.colorIndex }.toSet()
 }
@@ -84,6 +85,8 @@ class GradesViewModel(
         } else {
             combine(courseRepository.observeCourses(cycle.id), eventRepository.observeAll()) { courses, events ->
                 val cards = buildCards(courses, events)
+                val courseIds = courses.map { it.id }.toSet()
+                val academic = events.filter { it.type.isAcademic && it.courseId in courseIds }
                 val finals = cards.mapNotNull { c -> c.grades.rounded?.let { it to c.course.credits } }
                 GradesUi(
                     loaded = true,
@@ -91,7 +94,9 @@ class GradesViewModel(
                     cards = cards,
                     average = GradeMath.weightedAverage(finals),
                     averageCount = finals.size,
-                    legs = legsCount(events, cycle),
+                    doneCount = academic.count { it.isDone },
+                    totalCount = academic.size,
+                    courseCount = courses.size,
                 )
             }
         }

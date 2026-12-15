@@ -1,8 +1,8 @@
 package io.github.andru1001.centi.ui.deck
 
 /**
- * Índice de la carta superior tras un cambio de la lista.
- * Si la carta que estaba arriba sigue existiendo, se mantiene; si no, se conserva la posición.
+ * Índice de la tarjeta superior tras un cambio de la lista.
+ * Si la tarjeta que estaba arriba sigue existiendo, se mantiene; si no, se conserva la posición.
  */
 fun resolveTopIndex(ids: List<Long>, previousTopId: Long?, previousIndex: Int): Int {
     if (ids.isEmpty()) return 0
@@ -13,7 +13,7 @@ fun resolveTopIndex(ids: List<Long>, previousTopId: Long?, previousIndex: Int): 
     return Math.floorMod(previousIndex, ids.size)
 }
 
-/** Ids de las cartas visibles, desde la superior hacia atrás (circular). */
+/** Ids de las tarjetas visibles, desde la superior hacia atrás (circular). */
 fun visibleIds(ids: List<Long>, topIndex: Int, count: Int): List<Long> {
     val n = ids.size
     if (n == 0) return emptyList()

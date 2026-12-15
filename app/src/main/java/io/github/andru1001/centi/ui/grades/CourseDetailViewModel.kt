@@ -79,7 +79,7 @@ class CourseDetailViewModel(
         viewModelScope.launch { courseRepository.saveCourse(course) }
     }
 
-    /** Sus cartas quedan sin curso. */
+    /** Sus tareas quedan sin curso. */
     fun deleteCourse(course: Course, onDone: () -> Unit) {
         viewModelScope.launch {
             courseRepository.deleteCourse(course)

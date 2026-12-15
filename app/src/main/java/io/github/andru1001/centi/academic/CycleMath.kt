@@ -45,7 +45,7 @@ object CycleMath {
         }
     }
 
-    /** Ventana en la que cuentan las patas: [lunes − 14, fin + 28]. */
-    fun legsWindow(startEpochDay: Long, weeks: Int): ClosedRange<LocalDate> =
+    /** Ventana en la que cuentan las tareas hechas del ciclo: [lunes − 14, fin + 28]. */
+    fun doneWindow(startEpochDay: Long, weeks: Int): ClosedRange<LocalDate> =
         monday(startEpochDay).minusDays(14)..endDate(startEpochDay, weeks).plusDays(28)
 }

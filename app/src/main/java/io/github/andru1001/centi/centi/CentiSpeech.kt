@@ -11,12 +11,16 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 data class SpeechTask(
+    val id: Long = 0,
     val title: String,
     val courseShort: String?,
     val type: EventType,
     val due: LocalDate,
     /** Solo si el valor es un porcentaje. */
     val weightPercent: Double?,
+    val dateEstimated: Boolean = false,
+    val stepsTotal: Int = 0,
+    val stepsDone: Int = 0,
 )
 
 /** Curso en riesgo: necesita `needed` (0 < needed <= 20) en lo que falta. */
@@ -25,12 +29,20 @@ data class CourseRisk(val courseShort: String, val needed: Double)
 data class SpeechContext(
     val now: LocalDateTime,
     val pending: List<SpeechTask>,
-    val legs: Int,
-    val justCompletedLegs: Int?,
+    /** Hechas en el ciclo tras completar una tarea (null si no se acaba de completar ninguna). */
+    val justCompletedCount: Int?,
     val risks: List<CourseRisk>,
 )
 
-data class CentiMessage(val key: String, val text: String, val highlight: String? = null)
+enum class BubbleAction { NEXT, OPEN_EVENT, OPEN_SHEET }
+
+data class CentiMessage(
+    val key: String,
+    val text: String,
+    val highlight: String? = null,
+    val eventId: Long? = null,
+    val action: BubbleAction = BubbleAction.NEXT,
+)
 
 /** Personalidad de Centi: reglas por prioridad con variantes elegidas de forma determinista por día. */
 object CentiSpeech {
@@ -43,37 +55,17 @@ object CentiSpeech {
         fun weightSuffix(t: SpeechTask) =
             t.weightPercent?.let { " (vale ${ValueFormats.number(it)}%)" }.orEmpty()
 
-        // 1-2. Tras completar.
-        val done = ctx.justCompletedLegs
+        // 1. Tras completar.
+        val done = ctx.justCompletedCount
         if (done != null) {
-            val milestone = when (done) {
-                25 -> listOf(
-                    "¡25 patas, jefe! Me gané una gorra.",
-                    "¡Llegamos a 25! Mira mi gorra nueva.",
-                )
-                50 -> listOf(
-                    "¡50 patas! Ya tengo casco de ingeniero, jefe.",
-                    "¡Medio camino! 50 patas y casco puesto.",
-                )
-                75 -> listOf(
-                    "¡75 patas! Con estos lentes veo todo clarito.",
-                    "75 patas, jefe. Ahora con lentes de estudioso.",
-                )
-                100 -> listOf(
-                    "¡100 patas, jefe! Birrete puesto: somos un ciempiés completo.",
-                    "¡Cien! Ya me puedo graduar, jefe.",
-                )
-                else -> null
-            }
-            if (milestone != null) out.add(CentiMessage("MILESTONE", pick(milestone, today, "MILESTONE$done")))
             out.add(
                 CentiMessage(
                     "DONE",
                     pick(
                         listOf(
-                            "¡Una pata más! Van $done.",
-                            "¡Bien ahí, jefe! Ya van $done patas.",
-                            "Hecho. $done patas y contando.",
+                            "¡Hecha! Van $done este ciclo.",
+                            "Bien ahí, jefe. Llevas $done este ciclo.",
+                            "Una menos. $done hechas este ciclo.",
                         ),
                         today, "DONE",
                     ),
@@ -219,7 +211,7 @@ object CentiSpeech {
                     pick(
                         listOf(
                             "Nada pendiente. ¿Un descanso, jefe?",
-                            "Mazo vacío. Disfruta, jefe.",
+                            "Nada en la lista. Disfruta, jefe.",
                             "Todo al día. ¡Así me gusta!",
                         ),
                         today, "EMPTY",
@@ -231,8 +223,8 @@ object CentiSpeech {
         // 11. Saludo (siempre).
         val hour = ctx.now.hour
         val greeting = when (hour) {
-            in 5..11 -> listOf("¡Buenos días, jefe! ¿Qué haremos hoy?", "Buenos días, jefe. ¡Un día más, una pata más!")
-            in 12..18 -> listOf("¿Qué haremos hoy, jefe?", "Buenas tardes, jefe. ¿Repasamos el mazo?")
+            in 5..11 -> listOf("¡Buenos días, jefe! ¿Qué haremos hoy?", "Buenos días, jefe. Un paso a la vez.")
+            in 12..18 -> listOf("¿Qué haremos hoy, jefe?", "Buenas tardes, jefe. ¿Repasamos lo que viene?")
             else -> listOf("Buenas noches, jefe, ¿algo para mañana?", "Buenas noches, jefe. Ya es tarde, mañana seguimos.")
         }
         out.add(CentiMessage("GREETING", pick(greeting, today, "GREETING")))

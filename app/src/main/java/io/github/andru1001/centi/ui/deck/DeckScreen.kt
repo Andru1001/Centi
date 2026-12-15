@@ -32,6 +32,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,15 +59,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.centi.CentiBubble
-import io.github.andru1001.centi.centi.CentiLayout
+import io.github.andru1001.centi.centi.AnimatedCenti
+import io.github.andru1001.centi.centi.CentiMode
+import io.github.andru1001.centi.centi.CentiMessage
+import io.github.andru1001.centi.centi.CentiTapPhrases
+import io.github.andru1001.centi.centi.BubbleAction
+import io.github.andru1001.centi.centi.TapCounter
+import io.github.andru1001.centi.centi.TapReaction
+import io.github.andru1001.centi.centi.rememberCentiController
 import io.github.andru1001.centi.centi.CentiSpeech
-import io.github.andru1001.centi.centi.CentiView
 import io.github.andru1001.centi.centi.SpeechContext
 import io.github.andru1001.centi.centi.SpeechTask
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskActionsSheet
+import io.github.andru1001.centi.ui.components.shortValue
+import io.github.andru1001.centi.util.DateFormats
 import io.github.andru1001.centi.ui.components.rememberCompleteTask
 import io.github.andru1001.centi.ui.components.rememberPermissionsMissing
 import io.github.andru1001.centi.ui.tasks.TasksViewModel
@@ -73,9 +83,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
 
-private val STRIPE = 28.dp
+private val STRIPE = STRIPE_HEIGHT
 
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+/** Globo temporal del easter egg (el `nonce` reinicia el temporizador al repetir el mismo texto). */
+private data class TapBubble(val text: String, val durationMs: Long, val nonce: Long)
 
 @Composable
 fun DeckScreen(
@@ -130,8 +143,13 @@ fun DeckScreen(
     }
     val topEvent: Event? = ids.getOrNull(topIndex)?.let { byId[it] }
 
+    val centi = rememberCentiController()
+    LaunchedEffect(celebration?.eventId) {
+        if (celebration != null) centi.play(CentiMode.HAPPY)
+    }
     val advance: () -> Unit = {
         if (ids.isNotEmpty()) {
+            centi.play(CentiMode.WALK)
             val next = nextIndex(topIndex, ids.size)
             topId = ids[next]
             lastIndex = next
@@ -149,6 +167,7 @@ fun DeckScreen(
             now = ui.now,
             pending = ui.pending.map {
                 SpeechTask(
+                    id = it.id,
                     title = it.title,
                     courseShort = it.courseId?.let { id -> ui.courses[id]?.shortName },
                     type = it.type,
@@ -156,15 +175,49 @@ fun DeckScreen(
                     weightPercent = if (it.valueKind == ValueKind.PERCENT) it.value else null,
                 )
             },
-            legs = ui.legs,
-            justCompletedLegs = celebration?.legsAfter,
+            justCompletedCount = celebration?.doneAfter,
             risks = ui.risks,
         )
     }
     LaunchedEffect(celebration?.eventId) { tapIndex = 0 }
-    val message = remember(speechCtx, tapIndex) { CentiSpeech.message(speechCtx, tapIndex) }
-    val bubbleHidden = hiddenUntil?.let { it >= ui.today.toEpochDay() } ?: false
+    val baseMessage = remember(speechCtx, tapIndex) { CentiSpeech.message(speechCtx, tapIndex) }
+    val tapCounter = remember { TapCounter() }
+    var angrySeq by rememberSaveable { mutableIntStateOf(0) }
+    var reaction by remember { mutableStateOf<TapBubble?>(null) }
+    LaunchedEffect(reaction) {
+        val r = reaction
+        if (r != null) {
+            delay(r.durationMs)
+            if (reaction == r) reaction = null
+        }
+    }
+    val message = reaction?.let { CentiMessage("TAP", it.text) } ?: baseMessage
+    val bubbleHidden = (hiddenUntil?.let { it >= ui.today.toEpochDay() } ?: false) && reaction == null
     val nextMessage: () -> Unit = { tapIndex++ }
+    // Toque sobre Centi: siguiente mensaje, cosquillas (4-9 toques) o enojo (10 toques en 5 s).
+    val onCentiTap: () -> Unit = {
+        val r = tapCounter.register(SystemClock.uptimeMillis())
+        when (r.reaction) {
+            TapReaction.NONE -> nextMessage()
+            TapReaction.TICKLE -> reaction = TapBubble(CentiTapPhrases.tickle(r.count), 1_500L, SystemClock.uptimeMillis())
+            TapReaction.ANGRY -> {
+                centi.play(CentiMode.ANGRY)
+                reaction = TapBubble(CentiTapPhrases.angry(angrySeq), 3_000L, SystemClock.uptimeMillis())
+                angrySeq++
+            }
+        }
+    }
+    // Toque sobre el globo: según la acción del mensaje.
+    val onBubbleClick: () -> Unit = {
+        when (message.action) {
+            BubbleAction.NEXT -> nextMessage()
+            BubbleAction.OPEN_EVENT -> message.eventId?.let { onEditEvent(it) } ?: nextMessage()
+            BubbleAction.OPEN_SHEET -> {
+                val target = ui.pending.firstOrNull { it.id == message.eventId }
+                if (target != null) sheetEvent = target else nextMessage()
+            }
+        }
+    }
     val hideCenti: () -> Unit = {
         viewModel.hideCentiUntilTomorrow(ui.today)
         scope.launch {
@@ -179,7 +232,7 @@ fun DeckScreen(
         DeckCycleLine(
             cycle = cycle,
             today = ui.today,
-            cardText = if (n > 0) "carta ${topIndex + 1} de $n" else null,
+            cardText = if (n > 0) "${topIndex + 1} de $n" else null,
         )
         Spacer(Modifier.height(12.dp))
         DeckFilterChips(
@@ -195,14 +248,19 @@ fun DeckScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CentiView(
-                    legs = ui.legs,
-                    modifier = Modifier.size(160.dp, 110.dp),
-                    celebrateKey = celebration?.eventId ?: 0L,
+                AnimatedCenti(
+                    width = 176.dp,
+                    controller = centi,
+                    modifier = Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onCentiTap,
+                        onLongClick = hideCenti,
+                    ),
                 )
                 Spacer(Modifier.height(12.dp))
                 if (!bubbleHidden) {
-                    CentiBubble(message = message, onNext = nextMessage, onHide = hideCenti)
+                    CentiBubble(message = message, onNext = onBubbleClick, onHide = hideCenti)
                 } else {
                     Text(
                         stringResource(R.string.deck_empty_title),
@@ -283,24 +341,39 @@ fun DeckScreen(
                                 },
                         ) {
                             val course = event.courseId?.let { ui.courses[it] }
-                            DeckCardFace(
-                                event = event,
-                                course = course,
-                                today = ui.today,
-                                cycle = cycle,
-                                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = faceAlpha() },
-                            )
+                            // Solo la frontal y la siguiente necesitan la cara completa.
+                            if (d <= 1) {
+                                DeckCardFace(
+                                    event = event,
+                                    course = course,
+                                    today = ui.today,
+                                    cycle = cycle,
+                                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = faceAlpha() },
+                                )
+                            }
+                            val depth = if (d == 0) maxOf(1, deck.returnTarget) else min(d, MAX_BACK)
                             DeckStripe(
                                 event = event,
                                 course = course,
+                                depth = depth,
+                                hiddenCount = if (d == MAX_BACK) maxOf(0, n - 1 - MAX_BACK) else 0,
                                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - faceAlpha() },
                             )
                         }
                     }
                 }
 
-                // Capa de gestos estable: no depende de qué carta esté arriba.
-                val topTitle = topEvent?.title.orEmpty()
+                // Capa de gestos estable: no depende de qué tarjeta esté arriba.
+                val topCourse = topEvent?.courseId?.let { ui.courses[it] }
+                val topDescription = topEvent?.let { e ->
+                    listOfNotNull(
+                        e.title,
+                        topCourse?.name,
+                        e.shortValue().takeIf { it.isNotEmpty() },
+                        DateFormats.cardDate(e.dueDate),
+                        DateFormats.relativeDue(e.dueDate, ui.today),
+                    ).joinToString(", ")
+                }.orEmpty()
                 val nextLabel = stringResource(R.string.deck_next)
                 val doneLabel = stringResource(R.string.mark_completed)
                 Box(
@@ -327,7 +400,7 @@ fun DeckScreen(
                             )
                         }
                         .semantics {
-                            contentDescription = topTitle
+                            contentDescription = topDescription
                             customActions = listOf(
                                 CustomAccessibilityAction(nextLabel) {
                                     deck.throwNow(scope, widthPx, currentN) { currentAdvance() }
@@ -347,22 +420,19 @@ fun DeckScreen(
                 Modifier.fillMaxWidth().height(96.dp).padding(start = 12.dp, end = 88.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CentiView(
-                    legs = ui.legs,
-                    segments = CentiLayout.MINI_SEGMENTS,
-                    modifier = Modifier
-                        .size(72.dp, 64.dp)
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = nextMessage,
-                            onLongClick = hideCenti,
-                        ),
-                    celebrateKey = celebration?.eventId ?: 0L,
+                AnimatedCenti(
+                    width = 84.dp,
+                    controller = centi,
+                    modifier = Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onCentiTap,
+                        onLongClick = hideCenti,
+                    ),
                 )
                 Spacer(Modifier.width(8.dp))
                 if (!bubbleHidden) {
-                    CentiBubble(message = message, onNext = nextMessage, onHide = hideCenti, modifier = Modifier.weight(1f))
+                    CentiBubble(message = message, onNext = onBubbleClick, onHide = hideCenti, modifier = Modifier.weight(1f))
                 }
             }
         }

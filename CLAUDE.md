@@ -9,7 +9,9 @@ Para cada funcionalidad: researcher (si hace falta) → planner → builder → 
 
 ## Producto
 - Dispositivo objetivo: Samsung Galaxy S25 Ultra (Android 15+/One UI).
-- Cartas académicas (examen, práctica, laboratorio, trabajo, informe, sustentación, evaluación continua, participación, tarea; con abreviatura y peso en %) y eventos (congreso, charla, taller, etc.), agrupadas por curso dentro de un ciclo académico (v3).
+- Tareas académicas (examen, práctica, laboratorio, trabajo, informe, sustentación, evaluación continua, participación, tarea; con abreviatura y peso en %) y eventos (congreso, charla, taller, etc.), agrupadas por curso dentro de un ciclo académico. En Inicio se ven como tarjetas apiladas; la app no usa las palabras "mazo", "carta" ni "pata" (lo comprueba `NoForbiddenWordsTest`).
+- Centi es el logo original animado con sprites (`design/centi-anim`, `centi/AnimatedCenti.kt`): reposo, caminando, ¡hecha!, enojado (easter egg: 10 toques en 5 s) y mensajes de ayuda en un globo. Respeta "quitar animaciones" del sistema.
 - Recordatorios según el peso a las 9:00: peso >= 25 %: 7, 3 y 1 día antes; 10-24 %: 3 y 1; el resto y los eventos: 1 día antes. Ajuste para volver a 2 y 1 días.
-- Completar una carta la marca como hecha (no la borra); si tiene peso se puede anotar la nota (0-20). Las notas alimentan la pestaña Notas (promedio ponderado del ciclo, aprobado con 10,5).
-- Datos locales en el teléfono (Room, `centi.db`; la migración 1 a 2 conserva los datos de v2).
+- Completar una tarea la marca como hecha (no la borra); si tiene peso se puede anotar la nota (0-20). Las notas alimentan la pestaña Notas (promedio ponderado del ciclo, aprobado con 10,5; cabecera con Centi y "llevas N de M trabajos hechos").
+- Datos locales en el teléfono (Room, `centi.db`; la migración 1 a 2 conserva los datos de v2; v4 añade la migración 2 a 3: horario, subtareas, adjuntos).
+- v4 (rama `claude/app-v4`, plan en `docs/PLAN-v4.md`): H1 Centi animado, easter egg, tarjetas nuevas y renombrado; H2 subtareas y adjuntos; H3 horario y fechas estimadas; H4 "Empieza hoy", semana pesada y simulador de notas.

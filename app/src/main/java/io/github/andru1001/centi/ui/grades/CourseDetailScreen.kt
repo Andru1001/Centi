@@ -143,7 +143,7 @@ fun CourseDetailScreen(
             if (ui.evaluations.isEmpty()) {
                 item {
                     Text(
-                        "Aún no hay evaluaciones con peso en %. Añade una o créalas desde el Mazo.",
+                        "Aún no hay evaluaciones con peso en %. Añade una o créalas desde Inicio con el botón +.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -207,7 +207,7 @@ fun CourseDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("¿Borrar el curso?") },
-            text = { Text("Sus cartas quedarán sin curso.") },
+            text = { Text("Sus tareas quedarán sin curso.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

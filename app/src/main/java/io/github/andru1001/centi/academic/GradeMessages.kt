@@ -10,7 +10,7 @@ data class CourseLine(val text: String, val bold: String? = null)
 object GradeMessages {
     fun courseLine(g: CourseGrades, pendingCards: Int): CourseLine {
         if (g.totalWeight <= 0.0 || g.evaluatedWeight <= 0.0) {
-            val cards = if (pendingCards == 1) "1 carta pendiente" else "$pendingCards cartas pendientes"
+            val cards = if (pendingCards == 1) "1 tarea pendiente" else "$pendingCards tareas pendientes"
             return CourseLine("Aún sin notas · $cards")
         }
         val final = g.final

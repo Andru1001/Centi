@@ -25,7 +25,7 @@ object ValueFormats {
     }
 
     /**
-     * Esquina de la carta: (grande, pequeño). Porcentaje "20%" + "de la nota"; puntos "2p" + "puntos";
+     * Esquina de la tarjeta: (grande, pequeño). Porcentaje "20%" + "de la nota"; puntos "2p" + "puntos";
      * académica sin valor: abreviatura + "sin peso"; evento: "★" + "Evento".
      */
     fun corner(

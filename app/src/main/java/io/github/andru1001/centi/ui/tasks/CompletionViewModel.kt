@@ -22,12 +22,12 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
-data class Celebration(val eventId: Long, val legsAfter: Int)
+data class Celebration(val eventId: Long, val doneAfter: Int)
 
-/** Patas de Centi: cartas hechas con `completedAt` dentro de la ventana del ciclo actual. */
-fun legsCount(events: List<Event>, cycle: Cycle?, zone: ZoneId = ZoneId.systemDefault()): Int {
+/** Tareas hechas con `completedAt` dentro de la ventana del ciclo actual. */
+fun doneInCycleCount(events: List<Event>, cycle: Cycle?, zone: ZoneId = ZoneId.systemDefault()): Int {
     if (cycle == null) return 0
-    val window = CycleMath.legsWindow(cycle.startEpochDay, cycle.weeks)
+    val window = CycleMath.doneWindow(cycle.startEpochDay, cycle.weeks)
     return events.count { e ->
         val at = e.completedAt
         e.isDone && at != null &&
@@ -45,8 +45,8 @@ class CompletionViewModel(
     private val appScope: CoroutineScope,
 ) : ViewModel() {
 
-    val legs: StateFlow<Int> = combine(repository.observeAll(), courseRepository.observeCurrentCycle()) { events, cycle ->
-        legsCount(events, cycle)
+    val doneInCycle: StateFlow<Int> = combine(repository.observeAll(), courseRepository.observeCurrentCycle()) { events, cycle ->
+        doneInCycleCount(events, cycle)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     private val _celebration = MutableStateFlow<Celebration?>(null)
@@ -56,7 +56,7 @@ class CompletionViewModel(
 
     fun complete(event: Event) {
         appScope.launch { repository.markDone(event) }
-        _celebration.value = Celebration(event.id, legs.value + 1)
+        _celebration.value = Celebration(event.id, doneInCycle.value + 1)
         viewModelScope.launch {
             delay(8_000)
             if (_celebration.value?.eventId == event.id) _celebration.value = null

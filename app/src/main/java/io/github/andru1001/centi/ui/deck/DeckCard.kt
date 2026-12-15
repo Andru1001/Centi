@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package io.github.andru1001.centi.ui.deck
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,8 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,14 +46,22 @@ import io.github.andru1001.centi.ui.components.accentFor
 import io.github.andru1001.centi.ui.components.corner
 import io.github.andru1001.centi.ui.components.shortValue
 import io.github.andru1001.centi.ui.theme.CentiTheme
-import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import io.github.andru1001.centi.util.DateFormats
 import java.time.LocalDate
 
 private val CardShape = RoundedCornerShape(20.dp)
 
-/** Cara de la carta, estilo carta de casino: valor en dos esquinas opuestas y marco interior del color del curso. */
+/** Altura de la banda visible de cada tarjeta que está detrás. */
+val STRIPE_HEIGHT = 34.dp
+
+/** Tinte del color del curso por profundidad (1..4) en las franjas traseras. */
+private val BACK_TINT = floatArrayOf(0.14f, 0.20f, 0.26f, 0.32f)
+
+/**
+ * Cara de la tarjeta: cabecera (curso y valor), insignia y título con autoajuste, y un bloque inferior
+ * (fecha y cuenta atrás) que se mide primero y nunca se recorta.
+ */
 @Composable
 fun DeckCardFace(
     event: Event,
@@ -65,6 +80,7 @@ fun DeckCardFace(
         event.type.isAcademic -> "Sin curso"
         else -> "Evento"
     }
+    val onSurface = MaterialTheme.colorScheme.onSurface
 
     Surface(
         modifier = modifier,
@@ -74,40 +90,35 @@ fun DeckCardFace(
         shadowElevation = 8.dp,
     ) {
         Box(Modifier.fillMaxSize().padding(10.dp)) {
-            Box(
+            Column(
                 Modifier
                     .fillMaxSize()
                     .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                    .padding(18.dp),
+                    .padding(16.dp),
             ) {
-                // Arriba a la izquierda: curso.
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth(0.62f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(accent))
-                    Text(
-                        text = courseLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                // Cabecera: curso a la izquierda, valor a la derecha.
+                Row(verticalAlignment = Alignment.Top) {
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(accent))
+                        Text(
+                            text = courseLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    CornerValue(big, small, accent, Modifier.widthIn(min = 64.dp))
                 }
-                // Esquina superior derecha y la misma girada 180° abajo a la izquierda, como una baraja.
-                CornerValue(big, small, accent, Modifier.align(Alignment.TopEnd))
-                CornerValue(big, small, accent, Modifier.align(Alignment.BottomStart).rotate(180f))
+                Spacer(Modifier.height(12.dp))
 
-                // Centro.
-                Column(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .fillMaxWidth()
-                        .padding(vertical = 72.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                ) {
+                // Grupo que se encoge: insignia + título.
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = event.type.badgeText,
                         style = MaterialTheme.typography.labelLarge,
@@ -119,18 +130,28 @@ fun DeckCardFace(
                             .background(accent)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
-                    Text(
+                    Spacer(Modifier.height(8.dp))
+                    BasicText(
                         text = event.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            color = onSurface,
+                        ),
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 28.sp, stepSize = 1.sp),
                     )
+                }
+                Spacer(Modifier.height(8.dp))
+
+                // Bloque inferior: nunca se recorta.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = DateFormats.cardDate(event.dueDate) + (week?.let { " · Semana $it" } ?: ""),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
                     )
                     if (event.dateEstimated) {
                         Text(
@@ -142,11 +163,16 @@ fun DeckCardFace(
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
-                    Text(
+                    BasicText(
                         text = DateFormats.relativeDue(event.dueDate, today),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (overdue) MaterialTheme.colorScheme.error else accent,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (overdue) MaterialTheme.colorScheme.error else accent,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = 22.sp, stepSize = 1.sp),
                     )
                 }
             }
@@ -159,8 +185,8 @@ private fun CornerValue(big: String, small: String, accent: Color, modifier: Mod
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text(
             text = big,
-            fontSize = 40.sp,
-            lineHeight = 40.sp,
+            fontSize = 36.sp,
+            lineHeight = 36.sp,
             fontWeight = FontWeight.ExtraBold,
             color = accent,
             textAlign = TextAlign.End,
@@ -177,38 +203,88 @@ private fun CornerValue(big: String, small: String, accent: Color, modifier: Mod
     }
 }
 
-/** Franja de una carta que está detrás en el mazo: color del curso, "Corto · título" y valor. */
+/**
+ * Franja de una tarea que está detrás en la pila: tono del color del curso escalonado por profundidad,
+ * borde y sombra propios, y arriba punto + nombre corto + título + valor (y "+N" si quedan más).
+ */
 @Composable
-fun DeckStripe(event: Event, course: Course?, modifier: Modifier = Modifier) {
+fun DeckStripe(
+    event: Event,
+    course: Course?,
+    depth: Int,
+    hiddenCount: Int,
+    modifier: Modifier = Modifier,
+) {
     val centi = LocalCentiColors.current
-    val (container, onContainer) = when {
-        course != null -> CourseColors.of(course.colorIndex).let { it.stripe(centi.dark) to it.onStripe(centi.dark) }
-        event.type.isAcademic -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-        else -> centi.eventStripe to centi.onEventStripe
-    }
+    val accent = accentFor(event, course)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val tint = BACK_TINT[(depth - 1).coerceIn(0, BACK_TINT.lastIndex)]
     val short = when {
         course != null -> course.shortName
         event.type.isAcademic -> "Sin curso"
         else -> "★ Evento"
     }
     val right = if (event.type.isAcademic) event.shortValue() else DateFormats.weekdayShort(event.dueDate)
-    Surface(modifier = modifier, shape = CardShape, color = container, shadowElevation = 2.dp) {
-        Row(
-            Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "$short · ${event.title}",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = onContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.size(8.dp))
-            Text(text = right, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = onContainer, maxLines = 1)
+    Surface(
+        modifier = modifier,
+        shape = CardShape,
+        color = lerp(centi.cardFace, accent, tint),
+        border = BorderStroke(1.dp, accent.copy(alpha = if (centi.dark) 0.5f else 0.6f)),
+        shadowElevation = 3.dp,
+    ) {
+        // El Row no puede ser hijo directo del Surface: heredaría el tamaño mínimo y se estiraría.
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .height(STRIPE_HEIGHT)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    text = short,
+                    modifier = Modifier.widthIn(max = 110.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = " · ${event.title}",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.size(8.dp))
+                if (right.isNotEmpty()) {
+                    Text(
+                        text = right,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = onSurface,
+                        maxLines = 1,
+                    )
+                }
+                if (hiddenCount > 0) {
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = "+$hiddenCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = onSurface,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(onSurface.copy(alpha = 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -230,7 +306,8 @@ private val previewCycle = Cycle(1, "2026-2", LocalDate.of(2026, 8, 24).toEpochD
 private fun DeckCardFacePreviewLight() {
     CentiTheme(darkTheme = false) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckStripe(previewEvent.copy(title = "Práctica lab 2"), previewCourse, Modifier.fillMaxWidth().height(28.dp))
+            DeckStripe(previewEvent.copy(title = "Práctica lab 2"), previewCourse, 1, 0, Modifier.fillMaxWidth().height(STRIPE_HEIGHT))
+            DeckStripe(previewEvent.copy(title = "Informe final"), previewCourse, 4, 3, Modifier.fillMaxWidth().height(STRIPE_HEIGHT))
             DeckCardFace(
                 previewEvent, previewCourse, LocalDate.of(2026, 10, 6), previewCycle,
                 Modifier.fillMaxWidth().height(440.dp),
@@ -244,7 +321,8 @@ private fun DeckCardFacePreviewLight() {
 private fun DeckCardFacePreviewDark() {
     CentiTheme(darkTheme = true) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckStripe(previewEvent.copy(title = "Práctica lab 2"), previewCourse, Modifier.fillMaxWidth().height(28.dp))
+            DeckStripe(previewEvent.copy(title = "Práctica lab 2"), previewCourse, 1, 0, Modifier.fillMaxWidth().height(STRIPE_HEIGHT))
+            DeckStripe(previewEvent.copy(title = "Informe final"), previewCourse, 4, 3, Modifier.fillMaxWidth().height(STRIPE_HEIGHT))
             DeckCardFace(
                 previewEvent, previewCourse, LocalDate.of(2026, 10, 6), previewCycle,
                 Modifier.fillMaxWidth().height(440.dp),

@@ -80,7 +80,7 @@ fun DeckHeader(permissionsMissing: Boolean, onOpenSettings: () -> Unit, modifier
     }
 }
 
-/** "Semana 7 de 16 · ciclo 2026-2", "carta 1 de 9" y barra de progreso del ciclo. */
+/** "Semana 7 de 16 · ciclo 2026-2", "1 de 9" y barra de progreso del ciclo. */
 @Composable
 fun DeckCycleLine(cycle: Cycle?, today: LocalDate, cardText: String?, modifier: Modifier = Modifier) {
     val status = cycle?.let { CycleMath.status(it.startEpochDay, it.weeks, today) }
@@ -212,7 +212,7 @@ private fun HeaderPreview(dark: Boolean) {
     CentiTheme(darkTheme = dark) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DeckHeader(permissionsMissing = false, onOpenSettings = {})
-            DeckCycleLine(cycle, LocalDate.of(2026, 10, 6), "carta 1 de 9")
+            DeckCycleLine(cycle, LocalDate.of(2026, 10, 6), "1 de 9")
             DeckFilterChips(courses, hasEvents = true, selected = DeckFilter.All, onSelect = {})
         }
     }

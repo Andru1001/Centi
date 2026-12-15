@@ -30,8 +30,8 @@ class CycleMathTest {
         assertEquals(CycleStatus.During(16, 1f), CycleMath.status(start, 16, LocalDate.of(2026, 12, 13)))
     }
 
-    @Test fun legsWindow() {
-        val w = CycleMath.legsWindow(start, 16)
+    @Test fun doneWindow() {
+        val w = CycleMath.doneWindow(start, 16)
         assertEquals(LocalDate.of(2026, 8, 10), w.start)
         assertEquals(LocalDate.of(2027, 1, 10), w.endInclusive)
     }

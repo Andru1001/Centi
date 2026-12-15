@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +67,7 @@ import io.github.andru1001.centi.ui.settings.SettingsScreen
 import io.github.andru1001.centi.ui.tasks.CompletionViewModel
 
 object Routes {
-    const val DECK = "mazo"
+    const val DECK = "inicio"
     const val ALL = "todas"
     const val CALENDAR = "calendario"
     const val GRADES = "notas"
@@ -108,7 +109,6 @@ fun CentiNavHost(
         TaskCompletionHost(snackbarHostState, scope, completionVm)
     }
     val gradePrompt by completionVm.gradePrompt.collectAsStateWithLifecycle()
-    val legs by completionVm.legs.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalTaskCompletion provides completionHost) {
     Scaffold(
@@ -120,7 +120,7 @@ fun CentiNavHost(
                     NavigationBarItem(
                         selected = currentRoute == Routes.DECK,
                         onClick = { navigateToTab(navController, Routes.DECK) },
-                        icon = { Icon(painterResource(R.drawable.ic_deck), contentDescription = null) },
+                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
                         label = { Text(stringResource(R.string.nav_deck)) },
                     )
                     NavigationBarItem(
@@ -228,7 +228,7 @@ fun CentiNavHost(
                         navController.popBackStack()
                         scope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(if (count == 1) "1 carta creada" else "$count cartas creadas")
+                            snackbarHostState.showSnackbar(if (count == 1) "1 tarea creada" else "$count tareas creadas")
                         }
                     },
                 )
@@ -261,7 +261,6 @@ fun CentiNavHost(
     gradePrompt?.let { event ->
         GradeDialog(
             event = event,
-            legs = legs,
             onSave = { grade ->
                 completionVm.setGrade(event.id, grade)
                 completionVm.gradePrompt.value = null

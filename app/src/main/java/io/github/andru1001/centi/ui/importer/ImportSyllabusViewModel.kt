@@ -225,7 +225,7 @@ class ImportSyllabusViewModel(
         it.copy(date = date, estimated = false, include = true)
     }
 
-    /** Crea (o actualiza) el curso y todas las cartas marcadas en una sola transacción. */
+    /** Crea (o actualiza) el curso y todas las tareas marcadas en una sola transacción. */
     fun create(onDone: (Int) -> Unit) {
         val st = _ui.value
         if (!st.canCreate) return

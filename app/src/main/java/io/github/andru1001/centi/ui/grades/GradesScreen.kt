@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +57,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.academic.CourseGrades
 import io.github.andru1001.centi.academic.CourseLine
 import io.github.andru1001.centi.academic.GradeMath
-import io.github.andru1001.centi.centi.CentiView
+import io.github.andru1001.centi.academic.GradesHeadline
+import io.github.andru1001.centi.centi.AnimatedCenti
+import io.github.andru1001.centi.centi.CentiMode
+import io.github.andru1001.centi.centi.rememberCentiController
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
@@ -160,6 +164,7 @@ fun GradesContent(
 @Composable
 private fun GradesHeader(ui: GradesUi, celebrateKey: Long) {
     val colors = LocalCentiColors.current
+    val today = remember { java.time.LocalDate.now() }
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = colors.headerStart),
@@ -171,28 +176,15 @@ private fun GradesHeader(ui: GradesUi, celebrateKey: Long) {
                 .padding(20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CentiView(
-                    legs = ui.legs,
-                    modifier = Modifier.size(132.dp, 96.dp),
-                    bodyColor = colors.onHeader,
-                    celebrateKey = celebrateKey,
+                val centi = rememberCentiController()
+                LaunchedEffect(celebrateKey) { if (celebrateKey != 0L) centi.play(CentiMode.HAPPY) }
+                AnimatedCenti(width = 112.dp, controller = centi, color = colors.onHeader)
+                Text(
+                    text = GradesHeadline.text(ui.doneCount, ui.totalCount, ui.courseCount, today),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onHeader,
+                    modifier = Modifier.weight(1f),
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = if (ui.legs > 100) "100+" else "${ui.legs} / 100",
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
-                        color = colors.onHeader,
-                    )
-                    if (ui.legs > 100) {
-                        Text("¡${ui.legs} patas!", style = MaterialTheme.typography.titleSmall, color = colors.onHeader)
-                    }
-                    Text(
-                        "patas de Centi este ciclo. Cada carta hecha le da una pata.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onHeader,
-                    )
-                }
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.onHeader.copy(alpha = 0.2f))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -321,7 +313,9 @@ private fun previewUi(): GradesUi {
         ),
         average = 14.05,
         averageCount = 1,
-        legs = 34,
+        doneCount = 2,
+        totalCount = 18,
+        courseCount = 4,
     )
 }
 

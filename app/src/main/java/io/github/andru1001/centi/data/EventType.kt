@@ -3,7 +3,7 @@ package io.github.andru1001.centi.data
 import io.github.andru1001.centi.data.EventCategory.ACADEMIC
 import io.github.andru1001.centi.data.EventCategory.EVENT
 
-/** Tipos de carta. Las etiquetas viven aquí (sin `R`) para poder probarlas en JVM. */
+/** Tipos de tarea. Las etiquetas viven aquí (sin `R`) para poder probarlas en JVM. */
 enum class EventType(val category: EventCategory, val abbr: String, val label: String, val badge: String) {
     EE(ACADEMIC, "EE", "Examen", "EXAMEN"),
     PR(ACADEMIC, "PR", "Práctica", "PRÁCTICA"),
