@@ -3,6 +3,7 @@ package io.github.andru1001.centi.ui.tasks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
@@ -54,7 +55,7 @@ fun computeRisks(courses: Collection<Course>, events: List<Event>, cycle: Cycle?
 }
 
 class TasksViewModel(
-    repository: EventRepository,
+    private val repository: EventRepository,
     courseRepository: CourseRepository,
     private val settings: AppSettings,
 ) : ViewModel() {
@@ -87,6 +88,13 @@ class TasksViewModel(
 
     fun refreshToday() {
         clock.value = LocalDateTime.now()
+    }
+
+    /** "Confirmar fecha": la fecha elegida deja de ser estimada (se conserva la hora). */
+    fun confirmDate(event: Event, date: LocalDate) {
+        viewModelScope.launch {
+            repository.save(event.copy(dueDateEpochDay = date.toEpochDay(), dateEstimated = false))
+        }
     }
 
     fun hideCentiUntilTomorrow(today: LocalDate) {

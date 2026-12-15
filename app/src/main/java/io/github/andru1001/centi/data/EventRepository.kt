@@ -1,6 +1,7 @@
 package io.github.andru1001.centi.data
 
 import androidx.room.withTransaction
+import io.github.andru1001.centi.academic.DateChange
 import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
@@ -137,6 +138,20 @@ class EventRepository(
         val ids = dao.insertAll(events)
         events.zip(ids).forEach { (e, id) -> scheduler.schedule(e.copy(id = id)) }
         return ids
+    }
+
+    suspend fun getEstimatedPending(courseId: Long): List<Event> = dao.getEstimatedPending(courseId)
+
+    /** Aplica fechas recalculadas (conservan la marca de estimada) y reprograma sus avisos. Devuelve cuántas cambiaron. */
+    suspend fun applyDateChanges(changes: List<DateChange>): Int {
+        var n = 0
+        for (c in changes) {
+            val e = dao.getById(c.id) ?: continue
+            if (e.isDone || !e.dateEstimated) continue
+            save(e.copy(dueDateEpochDay = c.date.toEpochDay(), dueMinuteOfDay = c.minuteOfDay))
+            n++
+        }
+        return n
     }
 
     suspend fun rescheduleAll() {

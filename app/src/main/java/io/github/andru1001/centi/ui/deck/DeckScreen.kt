@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package io.github.andru1001.centi.ui.deck
 
@@ -20,7 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,10 +42,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -80,12 +87,20 @@ import io.github.andru1001.centi.ui.components.rememberCompleteTask
 import io.github.andru1001.centi.ui.components.rememberPermissionsMissing
 import io.github.andru1001.centi.ui.tasks.TasksViewModel
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.min
 
 private val STRIPE = STRIPE_HEIGHT
 
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+/** ¿El toque cae sobre el botón "Confirmar fecha" de la tarjeta frontal? */
+private fun hitConfirm(layer: LayoutCoordinates?, button: LayoutCoordinates?, offset: Offset): Boolean {
+    if (layer == null || button == null || !layer.isAttached || !button.isAttached) return false
+    return layer.localBoundingBoxOf(button, clipBounds = false).contains(offset)
+}
 
 /** Globo temporal del easter egg (el `nonce` reinicia el temporizador al repetir el mismo texto). */
 private data class TapBubble(val text: String, val durationMs: Long, val nonce: Long)
@@ -113,6 +128,10 @@ fun DeckScreen(
     var lastIndex by rememberSaveable { mutableIntStateOf(0) }
     var tapIndex by rememberSaveable { mutableIntStateOf(0) }
     var sheetEvent by remember { mutableStateOf<Event?>(null) }
+    var datePickerFor by remember { mutableStateOf<Event?>(null) }
+    var confirmCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var layerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val coordsSink: (LayoutCoordinates) -> Unit = remember { { c -> confirmCoords = c } }
 
     val cycle = ui.cycle
     val chipCourses = remember(ui.pending, ui.courses, cycle) {
@@ -351,6 +370,7 @@ fun DeckScreen(
                                     today = ui.today,
                                     cycle = cycle,
                                     steps = ui.subtaskProgress[event.id],
+                                    onConfirmCoords = if (d == 0) coordsSink else null,
                                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = faceAlpha() },
                                 )
                             }
@@ -378,10 +398,12 @@ fun DeckScreen(
                     ).joinToString(", ")
                 }.orEmpty()
                 val nextLabel = stringResource(R.string.deck_next)
+                val confirmLabel = stringResource(R.string.confirm_date)
                 val doneLabel = stringResource(R.string.mark_completed)
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .onGloballyPositioned { layerCoords = it }
                         .pointerInput(widthPx) {
                             with(deck) {
                                 detectDeckGestures(scope, widthPx, { currentN }) { currentAdvance() }
@@ -389,8 +411,15 @@ fun DeckScreen(
                         }
                         .pointerInput(Unit) {
                             detectTapGestures(
-                                onTap = {
-                                    if (deck.isIdle) currentTop?.let { currentOnEdit(it.id) }
+                                onTap = { offset ->
+                                    if (deck.isIdle) {
+                                        val top = currentTop
+                                        if (top != null && top.dateEstimated && hitConfirm(layerCoords, confirmCoords, offset)) {
+                                            datePickerFor = top
+                                        } else if (top != null) {
+                                            currentOnEdit(top.id)
+                                        }
+                                    }
                                 },
                                 onLongPress = {
                                     if (deck.isIdle) {
@@ -404,7 +433,13 @@ fun DeckScreen(
                         }
                         .semantics {
                             contentDescription = topDescription
-                            customActions = listOf(
+                            customActions = listOfNotNull(
+                                if (topEvent?.dateEstimated == true) {
+                                    CustomAccessibilityAction(confirmLabel) {
+                                        datePickerFor = currentTop
+                                        true
+                                    }
+                                } else null,
                                 CustomAccessibilityAction(nextLabel) {
                                     deck.throwNow(scope, widthPx, currentN) { currentAdvance() }
                                     true
@@ -438,6 +473,28 @@ fun DeckScreen(
                     CentiBubble(message = message, onNext = onBubbleClick, onHide = hideCenti, modifier = Modifier.weight(1f))
                 }
             }
+        }
+    }
+
+    datePickerFor?.let { event ->
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = event.dueDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { datePickerFor = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { ms ->
+                        viewModel.confirmDate(event, Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    datePickerFor = null
+                }) { Text(stringResource(R.string.action_accept)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { datePickerFor = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 

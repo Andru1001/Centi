@@ -8,14 +8,19 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
 import io.github.andru1001.centi.academic.CourseGrades
 import io.github.andru1001.centi.academic.CourseLine
-import io.github.andru1001.centi.academic.CycleMath
+import io.github.andru1001.centi.academic.DateChange
+import io.github.andru1001.centi.academic.EstimateTarget
+import io.github.andru1001.centi.academic.EstimatedDates
+import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.academic.GradeMessages
 import android.net.Uri
 import io.github.andru1001.centi.data.Attachment
 import io.github.andru1001.centi.data.AttachmentKind
+import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
+import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
@@ -43,6 +48,10 @@ data class CourseDetailUi(
     val usedColors: Set<Int> = emptySet(),
     /** PDF del sílabo adjunto al curso, si hay. */
     val syllabus: Attachment? = null,
+    /** Clases semanales del curso. */
+    val sessions: List<ClassSession> = emptyList(),
+    /** Fechas estimadas pendientes que cambiarían con el horario actual. */
+    val recompute: List<DateChange> = emptyList(),
 )
 
 class CourseDetailViewModel(
@@ -57,18 +66,27 @@ class CourseDetailViewModel(
         courseRepository.observeCycles(),
         eventRepository.observeAll(),
         courseRepository.observeCourseAttachments(courseId),
-    ) { courses, cycles, events, attachments ->
+        courseRepository.observeSessions(courseId),
+    ) { courses, cycles, events, attachments, sessions ->
         val course = courses.firstOrNull { it.id == courseId }
         if (course == null) {
             CourseDetailUi(loaded = true)
         } else {
             val evals = evaluationsOf(course.id, events).sortedWith(compareBy({ it.dueDateEpochDay }, { it.id }))
             val g = gradesOf(evals)
+            val cycle = cycles.firstOrNull { it.id == course.cycleId }
+            val slots = sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) }
+            val recompute = if (cycle == null) emptyList() else EstimatedDates.recompute(
+                cycle.startEpochDay, slots,
+                events.filter { it.courseId == course.id && !it.isDone && it.dateEstimated && it.week != null }
+                    .filter { it.week!! in 1..cycle.weeks }
+                    .map { EstimateTarget(it.id, it.week!!, it.dateRule, it.dueDateEpochDay, it.dueMinuteOfDay) },
+            )
             val pendingCards = events.count { it.courseId == course.id && !it.isDone }
             CourseDetailUi(
                 loaded = true,
                 course = course,
-                cycle = cycles.firstOrNull { it.id == course.cycleId },
+                cycle = cycle,
                 grades = g,
                 line = GradeMessages.courseLine(g, pendingCards),
                 warning = GradeMessages.weightWarning(g.totalWeight),
@@ -80,6 +98,8 @@ class CourseDetailViewModel(
                 usedColors = courses.filter { it.cycleId == course.cycleId && it.id != course.id }
                     .map { it.colorIndex }.toSet(),
                 syllabus = attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
+                sessions = sessions,
+                recompute = recompute,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseDetailUi())
@@ -95,6 +115,21 @@ class CourseDetailViewModel(
 
     fun removeSyllabus(a: Attachment) {
         viewModelScope.launch { courseRepository.removeAttachment(a) }
+    }
+
+    fun saveSession(s: ClassSession) {
+        viewModelScope.launch { courseRepository.saveSession(s.copy(courseId = courseId)) }
+    }
+
+    fun deleteSession(s: ClassSession) {
+        viewModelScope.launch { courseRepository.deleteSession(s) }
+    }
+
+    /** Aplica las fechas estimadas recalculadas con el horario actual. */
+    fun applyRecompute(onDone: (Int) -> Unit = {}) {
+        val changes = ui.value.recompute
+        if (changes.isEmpty()) return
+        viewModelScope.launch { onDone(eventRepository.applyDateChanges(changes)) }
     }
 
     fun openIntent(a: Attachment) = store.openIntent(a)
@@ -133,14 +168,16 @@ class CourseDetailViewModel(
         val course = state.course ?: return
         val cycle = state.cycle ?: return
         val now = System.currentTimeMillis()
-        val date = CycleMath.fridayOfWeek(cycle.startEpochDay, week)
+        val est = EstimatedDates.forWeek(
+            cycle.startEpochDay, week, state.sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) }, DateRule.AUTO,
+        )
         viewModelScope.launch {
             eventRepository.save(
                 Event(
                     title = title.ifBlank { type.label },
                     type = type,
-                    dueDateEpochDay = date.toEpochDay(),
-                    dueMinuteOfDay = 23 * 60 + 59,
+                    dueDateEpochDay = est.date.toEpochDay(),
+                    dueMinuteOfDay = est.minuteOfDay,
                     notes = "",
                     valueKind = ValueKind.PERCENT,
                     value = weight,
@@ -152,6 +189,7 @@ class CourseDetailViewModel(
                     grade = grade,
                     dateEstimated = true,
                     week = week,
+                    dateRule = DateRule.AUTO,
                 ),
             )
         }

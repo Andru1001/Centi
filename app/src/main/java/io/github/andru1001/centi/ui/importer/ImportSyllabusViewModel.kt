@@ -10,10 +10,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.withTransaction
 import io.github.andru1001.centi.AppContainer
 import io.github.andru1001.centi.CentiApp
-import io.github.andru1001.centi.academic.CycleMath
+import io.github.andru1001.centi.academic.EstimatedDates
+import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.Cycle
+import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
@@ -46,6 +48,8 @@ data class ImportRow(
     val duplicate: Boolean,
     /** true si la fecha sale de la semana (viernes); false si la eligió el usuario. */
     val estimated: Boolean = true,
+    /** Hora del día de la fecha (la de inicio de la 1.ª clase si hay horario; si no, 23:59). */
+    val minute: Int = EstimatedDates.FRIDAY_MINUTE,
 )
 
 data class ImportUi(
@@ -62,7 +66,10 @@ data class ImportUi(
     val cycles: List<Cycle> = emptyList(),
     val rows: List<ImportRow> = emptyList(),
     val duplicates: Int = 0,
+    /** Clases del curso existente (vacío si no hay horario). */
+    val sessions: List<SessionSlot> = emptyList(),
 ) {
+    val hasSchedule: Boolean get() = sessions.isNotEmpty()
     val cycle: Cycle? get() = cycles.firstOrNull { it.id == cycleId }
     val weightSum: Double get() = rows.sumOf { it.weight }
     val createCount: Int get() = rows.count { it.include && it.date != null }
@@ -145,10 +152,13 @@ class ImportSyllabusViewModel(
         val existing = if (name.isBlank() && code.isBlank()) null
         else container.courseRepository.findMatch(cycle.id, name, code)
         val existingEvents = existing?.let { container.repository.getByCourse(it.id) }.orEmpty()
+        val sessions = existing?.let { container.courseRepository.getSessions(it.id) }.orEmpty()
+            .map { SessionSlot(it.dayOfWeek, it.startMinute) }
         val rows = p.rows.map { r ->
             val type = SyllabusTypeMapper.map(r.typeText)
             val title = r.typeText.ifBlank { type.label }
-            val date = r.week?.let { CycleMath.fridayOfWeek(cycle.startEpochDay, it) }
+            val est = r.week?.let { EstimatedDates.forWeek(cycle.startEpochDay, it, sessions, DateRule.AUTO) }
+            val date = est?.date
             val duplicate = existingEvents.any { e ->
                 (r.number != null && e.syllabusNumber == r.number) ||
                     (r.week != null && e.week == r.week && CourseNames.key(e.title) == CourseNames.key(title))
@@ -163,6 +173,7 @@ class ImportSyllabusViewModel(
                 weight = r.weightPercent,
                 modality = Modality.label(r.grading),
                 duplicate = duplicate,
+                minute = est?.minuteOfDay ?: EstimatedDates.FRIDAY_MINUTE,
             )
         }
         _ui.value = ImportUi(
@@ -178,6 +189,7 @@ class ImportSyllabusViewModel(
             cycles = cycles,
             rows = rows,
             duplicates = rows.count { it.duplicate },
+            sessions = sessions,
         )
     }
 
@@ -204,17 +216,20 @@ class ImportSyllabusViewModel(
     /** Edición desde el diálogo: título, tipo, semana (recalcula la fecha) y peso. */
     fun editRow(index: Int, title: String, type: EventType, week: Int?, weight: Double) {
         val cycle = _ui.value.cycle
+        val sessions = _ui.value.sessions
         updateRow(index) { r ->
             val weekChanged = week != r.week
-            val date = if (weekChanged && week != null && cycle != null) {
-                CycleMath.fridayOfWeek(cycle.startEpochDay, week)
-            } else r.date
+            val est = if (weekChanged && week != null && cycle != null) {
+                EstimatedDates.forWeek(cycle.startEpochDay, week, sessions, DateRule.AUTO)
+            } else null
+            val date = est?.date ?: r.date
             r.copy(
                 title = title.trim().ifBlank { type.label },
                 type = type,
                 week = week,
                 date = date,
                 estimated = if (weekChanged && week != null) true else r.estimated,
+                minute = est?.minuteOfDay ?: r.minute,
                 weight = weight,
                 include = r.include && date != null,
             )
@@ -222,7 +237,7 @@ class ImportSyllabusViewModel(
     }
 
     fun setDate(index: Int, date: LocalDate) = updateRow(index) {
-        it.copy(date = date, estimated = false, include = true)
+        it.copy(date = date, estimated = false, include = true, minute = EstimatedDates.FRIDAY_MINUTE)
     }
 
     /** Crea (o actualiza) el curso y todas las tareas marcadas en una sola transacción. */
@@ -270,7 +285,7 @@ class ImportSyllabusViewModel(
                             title = r.title,
                             type = r.type,
                             dueDateEpochDay = r.date!!.toEpochDay(),
-                            dueMinuteOfDay = 23 * 60 + 59,
+                            dueMinuteOfDay = r.minute,
                             notes = "",
                             valueKind = ValueKind.PERCENT,
                             value = r.weight,
@@ -278,6 +293,7 @@ class ImportSyllabusViewModel(
                             createdAt = now,
                             courseId = courseId,
                             dateEstimated = r.estimated,
+                            dateRule = DateRule.AUTO,
                             week = r.week,
                             modality = r.modality,
                             syllabusNumber = r.number,

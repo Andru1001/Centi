@@ -71,11 +71,14 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMath
+import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.ui.components.AttachmentRow
 import io.github.andru1001.centi.ui.components.TypeChip
+import io.github.andru1001.centi.ui.schedule.CourseScheduleSection
+import io.github.andru1001.centi.ui.schedule.SessionDialog
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
@@ -94,6 +97,7 @@ fun CourseDetailScreen(
     courseId: Long,
     onBack: () -> Unit,
     onEditEvent: (Long) -> Unit,
+    onImportSchedule: () -> Unit = {},
     viewModel: CourseDetailViewModel = viewModel(
         key = "course-$courseId",
         factory = CourseDetailViewModel.factory(courseId),
@@ -103,10 +107,13 @@ fun CourseDetailScreen(
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var sessionEditing by remember { mutableStateOf<ClassSession?>(null) }
+    var sessionAdding by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val noAppMessage = stringResource(R.string.files_open_failed)
+    val updatedMessage: (Int) -> String = { n -> context.resources.getQuantityString(R.plurals.schedule_dates_updated, n, n) }
     val pickSyllabus = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             viewModel.attachSyllabus(uri) { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
@@ -150,6 +157,21 @@ fun CourseDetailScreen(
         ) {
             item {
                 Summary(ui, accent)
+            }
+            item {
+                CourseScheduleSection(
+                    sessions = ui.sessions,
+                    recomputeCount = ui.recompute.size,
+                    onAdd = { sessionAdding = true },
+                    onEdit = { sessionEditing = it },
+                    onDelete = { viewModel.deleteSession(it) },
+                    onImport = onImportSchedule,
+                    onRecompute = {
+                        viewModel.applyRecompute { n ->
+                            scope.launch { snackbarHostState.showSnackbar(updatedMessage(n)) }
+                        }
+                    },
+                )
             }
             item {
                 Text(
@@ -236,6 +258,31 @@ fun CourseDetailScreen(
                 }
             }
         }
+    }
+
+    if (sessionAdding) {
+        SessionDialog(
+            initialDay = 1, initialStart = 7 * 60, initialEnd = 9 * 60, initialRoom = "",
+            title = stringResource(R.string.schedule_add_class),
+            onDismiss = { sessionAdding = false },
+            onSave = { day, start, end, room ->
+                viewModel.saveSession(
+                    ClassSession(courseId = course.id, dayOfWeek = day, startMinute = start, endMinute = end, room = room),
+                )
+                sessionAdding = false
+            },
+        )
+    }
+    sessionEditing?.let { s ->
+        SessionDialog(
+            initialDay = s.dayOfWeek, initialStart = s.startMinute, initialEnd = s.endMinute, initialRoom = s.room,
+            title = stringResource(R.string.schedule_edit_class),
+            onDismiss = { sessionEditing = null },
+            onSave = { day, start, end, room ->
+                viewModel.saveSession(s.copy(dayOfWeek = day, startMinute = start, endMinute = end, room = room))
+                sessionEditing = null
+            },
+        )
     }
 
     if (editing) {

@@ -113,7 +113,11 @@
     <string name="course_code">Código (opcional)</string>
     <string name="course_credits">Créditos</string>
     <string name="course_color">Color</string>
-    <string name="date_estimated">Fecha estimada (sílabo)</string>
+    <string name="confirm_date">Confirmar fecha</string>
+    <string name="date_estimated_hint">Fecha estimada con el sílabo</string>
+    <string name="rule_first">1.ª clase · %1$s %2$s</string>
+    <string name="rule_second">2.ª clase · %1$s %2$s</string>
+    <string name="rule_friday">Viernes · %1$s</string>
     <string name="done_on">Hecha el %1$s</string>
     <string name="mark_pending">Marcar como pendiente</string>
 
@@ -144,4 +148,59 @@
     <string name="syllabus_title">Sílabo</string>
     <string name="syllabus_remove">Quitar sílabo</string>
     <string name="tasks_created_no_pdf">%1$s · no pude guardar el PDF</string>
+    <!-- Horario -->
+    <string name="fab_schedule">Importar horario (captura)</string>
+    <string name="schedule_title">Horario</string>
+    <string name="schedule_empty">Sin clases. El horario solo sirve para estimar las fechas de las tareas; no genera avisos.</string>
+    <string name="schedule_add_class">Añadir clase</string>
+    <string name="schedule_edit_class">Editar clase</string>
+    <string name="schedule_delete_class">Borrar clase</string>
+    <string name="schedule_import_here">Importar desde captura</string>
+    <string name="schedule_recompute">Recalcular</string>
+    <string name="session_start">Inicio %1$s</string>
+    <string name="session_end">Fin %1$s</string>
+    <string name="session_invalid">La hora de fin debe ser posterior a la de inicio</string>
+    <string name="session_room">Aula (opcional)</string>
+    <string name="schedule_reading">Leyendo el horario…</string>
+    <string name="schedule_no_header">No encontré los días de la semana. Prueba con una captura completa del horario, con la fila Lunes… Sábado.</string>
+    <string name="schedule_no_blocks">No encontré clases en la imagen.</string>
+    <string name="schedule_error">No pude leer la imagen.</string>
+    <string name="schedule_pick_other">Elegir otra</string>
+    <string name="schedule_add_manual">Añadir a mano</string>
+    <string name="schedule_found">Encontré %1$s de %2$s</string>
+    <string name="schedule_review_hint">Revisa a qué curso va cada una y guarda el horario.</string>
+    <string name="schedule_no_name">Sin nombre</string>
+    <string name="schedule_skip">No importar</string>
+    <string name="schedule_new_course">Crear curso nuevo</string>
+    <string name="schedule_time_approx">hora aproximada</string>
+    <string name="schedule_save">Guardar horario</string>
+    <string name="schedule_saved">Horario guardado</string>
+    <plurals name="schedule_n_classes">
+        <item quantity="one">%d clase</item>
+        <item quantity="other">%d clases</item>
+    </plurals>
+    <plurals name="schedule_n_courses">
+        <item quantity="one">%d curso</item>
+        <item quantity="other">%d cursos</item>
+    </plurals>
+    <plurals name="schedule_replaces">
+        <item quantity="one">Sustituye su horario actual (%d clase)</item>
+        <item quantity="other">Sustituye su horario actual (%d clases)</item>
+    </plurals>
+    <plurals name="schedule_recompute_offer">
+        <item quantity="one">Con este horario cambiaría %d fecha estimada.</item>
+        <item quantity="other">Con este horario cambiarían %d fechas estimadas.</item>
+    </plurals>
+    <plurals name="schedule_recompute_check">
+        <item quantity="one">Recalcular las fechas estimadas de estos cursos (%d tarea)</item>
+        <item quantity="other">Recalcular las fechas estimadas de estos cursos (%d tareas)</item>
+    </plurals>
+    <plurals name="schedule_dates_updated">
+        <item quantity="one">%d fecha actualizada</item>
+        <item quantity="other">%d fechas actualizadas</item>
+    </plurals>
+    <plurals name="schedule_saved_updated">
+        <item quantity="one">Horario guardado · %d fecha actualizada</item>
+        <item quantity="other">Horario guardado · %d fechas actualizadas</item>
+    </plurals>
 </resources>

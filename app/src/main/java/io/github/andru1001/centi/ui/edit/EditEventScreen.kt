@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -39,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +72,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
-import io.github.andru1001.centi.academic.CycleMath
+import io.github.andru1001.centi.academic.EstimatedDates
+import io.github.andru1001.centi.data.DateRule
+import io.github.andru1001.centi.schedule.ScheduleFormats
 import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.EventStatus
@@ -123,6 +125,7 @@ fun EditEventScreen(
     }
     val suggestions = state.suggestions
     var showDatePicker by remember { mutableStateOf(false) }
+    var showConfirmDate by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showCourseDialog by remember { mutableStateOf(false) }
@@ -335,7 +338,31 @@ fun EditEventScreen(
             }
 
             if (state.dateEstimated) {
-                AssistChip(onClick = {}, label = { Text(stringResource(R.string.date_estimated)) })
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showConfirmDate = true }) {
+                        Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.confirm_date), modifier = Modifier.padding(start = 6.dp))
+                    }
+                    Text(
+                        stringResource(R.string.date_estimated_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                val options = viewModel.estimateOptions(state)
+                if (options.size > 1) {
+                    SuggestionChipsRow(
+                        options.map { (rule, est) ->
+                            val label = when (rule) {
+                                DateRule.AUTO -> stringResource(R.string.rule_first, DateFormats.chipDate(est.date), ScheduleFormats.time(est.minuteOfDay))
+                                DateRule.SECOND -> stringResource(R.string.rule_second, DateFormats.chipDate(est.date), ScheduleFormats.time(est.minuteOfDay))
+                                DateRule.FRIDAY -> stringResource(R.string.rule_friday, DateFormats.chipDate(est.date))
+                            }
+                            ChipItem(label, state.dateRule == rule) { viewModel.applyRule(rule) }
+                        },
+                    )
+                }
             }
 
             // Fechas sugeridas: las del texto y las derivadas de "Semana N" del ciclo actual.
@@ -348,10 +375,12 @@ fun EditEventScreen(
                     if (cycle == null) {
                         add(ChipItem(stringResource(R.string.week_chip_setup, week), false, onOpenSettings))
                     } else {
-                        val date = CycleMath.fridayOfWeek(cycle.startEpochDay, week)
+                        val est = EstimatedDates.forWeek(
+                            cycle.startEpochDay, week, viewModel.slotsFor(state.courseId), DateRule.AUTO,
+                        )
                         add(
-                            ChipItem("Sem. $week · ${DateFormats.chipDate(date)}", state.date == date) {
-                                viewModel.setDate(date, estimated = true)
+                            ChipItem("Sem. $week · ${DateFormats.chipDate(est.date)}", state.date == est.date) {
+                                viewModel.pickWeek(week)
                             },
                         )
                     }
@@ -514,6 +543,28 @@ fun EditEventScreen(
                 showCourseDialog = false
             },
         )
+    }
+
+    if (showConfirmDate) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = state.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showConfirmDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { ms ->
+                        viewModel.confirmDate(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    showConfirmDate = false
+                }) { Text(stringResource(R.string.action_accept)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDate = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
     }
 
     if (showDatePicker) {

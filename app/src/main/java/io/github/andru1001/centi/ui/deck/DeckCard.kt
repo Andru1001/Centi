@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +50,7 @@ import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.SubtaskCount
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.schedule.ScheduleFormats
 import io.github.andru1001.centi.ui.components.accentFor
 import io.github.andru1001.centi.ui.components.corner
 import io.github.andru1001.centi.ui.components.shortValue
@@ -73,6 +79,7 @@ fun DeckCardFace(
     cycle: Cycle?,
     modifier: Modifier = Modifier,
     steps: SubtaskCount? = null,
+    onConfirmCoords: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val centi = LocalCentiColors.current
     val accent = accentFor(event, course)
@@ -152,19 +159,16 @@ fun DeckCardFace(
                 // Bloque inferior: nunca se recorta.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = DateFormats.cardDate(event.dueDate) + (week?.let { " · Semana $it" } ?: ""),
+                        text = DateFormats.cardDate(event.dueDate) + (week?.let { " · Semana $it" } ?: "") +
+                            (if (event.dueMinuteOfDay != 23 * 60 + 59) " · ${ScheduleFormats.time(event.dueMinuteOfDay)}" else ""),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                     )
                     if (event.dateEstimated) {
-                        Text(
-                            text = "Fecha estimada",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ConfirmDateButton(
+                            accent = accent,
+                            modifier = if (onConfirmCoords != null) Modifier.onGloballyPositioned { onConfirmCoords(it) } else Modifier,
                         )
                     }
                     if (steps != null && steps.total > 0) {
@@ -191,6 +195,32 @@ fun DeckCardFace(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Botón visual; el toque lo resuelve la capa de gestos del mazo por posición. */
+@Composable
+private fun ConfirmDateButton(accent: Color, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = accent.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, accent),
+        modifier = modifier.height(36.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Default.DateRange, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+            Text(
+                stringResource(R.string.confirm_date),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                maxLines = 1,
+            )
         }
     }
 }

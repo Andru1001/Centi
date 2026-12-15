@@ -79,6 +79,7 @@ import io.github.andru1001.centi.ui.components.TypeChip
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
+import io.github.andru1001.centi.schedule.ScheduleFormats
 import io.github.andru1001.centi.util.DateFormats
 import java.time.Instant
 import java.time.LocalDate
@@ -290,7 +291,11 @@ private fun Review(ui: ImportUi, actions: ImportActions) {
                 CentiBubble(
                     message = CentiMessage(
                         "IMPORT",
-                        "Las fechas son el viernes de cada semana. Si el profe confirma el día, lo cambias en la tarea.",
+                        if (ui.hasSchedule) {
+                            "Las fechas son la 1.ª clase de cada semana según tu horario. Si el profe confirma el día, lo cambias en la tarea."
+                        } else {
+                            "Las fechas son el viernes de cada semana. Importa tu horario para afinarlas, o confirma el día en cada tarea."
+                        },
                     ),
                     onNext = {},
                     onHide = {},
@@ -533,7 +538,9 @@ private fun RowEditDialog(
                 }
                 row.date?.let {
                     Text(
-                        "Fecha: ${DateFormats.chipDate(it)}" + if (row.estimated) " (estimada)" else "",
+                        "Fecha: ${DateFormats.chipDate(it)}" +
+                            (if (row.minute != 23 * 60 + 59) " · ${ScheduleFormats.time(row.minute)}" else "") +
+                            if (row.estimated) " (estimada)" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

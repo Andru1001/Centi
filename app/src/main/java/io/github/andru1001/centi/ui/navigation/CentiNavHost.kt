@@ -61,6 +61,7 @@ import io.github.andru1001.centi.ui.components.TaskCompletionHost
 import io.github.andru1001.centi.ui.deck.DeckScreen
 import io.github.andru1001.centi.ui.grades.CourseDetailScreen
 import io.github.andru1001.centi.ui.importer.ImportSyllabusScreen
+import io.github.andru1001.centi.ui.schedule.ImportScheduleScreen
 import io.github.andru1001.centi.ui.grades.GradesScreen
 import io.github.andru1001.centi.ui.components.GradeDialog
 import io.github.andru1001.centi.ui.settings.SettingsScreen
@@ -73,6 +74,7 @@ object Routes {
     const val GRADES = "notas"
     const val COURSE = "curso/{courseId}"
     const val IMPORT = "importar"
+    const val IMPORT_SCHEDULE = "horario/importar"
     const val EDIT = "editar?eventId={eventId}&pick={pick}"
     const val SETTINGS = "ajustes"
 
@@ -175,6 +177,14 @@ fun CentiNavHost(
                             },
                         )
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.fab_schedule)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                navController.navigate(Routes.IMPORT_SCHEDULE)
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.fab_photo)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
                             onClick = {
@@ -215,6 +225,29 @@ fun CentiNavHost(
                     courseId = entry.arguments?.getLong("courseId") ?: -1L,
                     onBack = { navController.popBackStack() },
                     onEditEvent = { navController.navigate(Routes.edit(it)) },
+                    onImportSchedule = { navController.navigate(Routes.IMPORT_SCHEDULE) },
+                )
+            }
+            composable(Routes.IMPORT_SCHEDULE) {
+                ImportScheduleScreen(
+                    onClose = { navController.popBackStack() },
+                    onManual = {
+                        navController.popBackStack()
+                        navigateToTab(navController, Routes.GRADES)
+                    },
+                    onDone = { updated ->
+                        navController.popBackStack()
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                if (updated > 0) {
+                                    context.resources.getQuantityString(R.plurals.schedule_saved_updated, updated, updated)
+                                } else {
+                                    context.getString(R.string.schedule_saved)
+                                },
+                            )
+                        }
+                    },
                 )
             }
             composable(Routes.IMPORT) {

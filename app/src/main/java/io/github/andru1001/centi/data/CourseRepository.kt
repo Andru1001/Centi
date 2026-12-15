@@ -44,6 +44,9 @@ class CourseRepository(
         store.delete(names)
     }
 
+    /** Agrupa varias escrituras en una sola transacción. */
+    suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction { block() }
+
     fun observeSessions(courseId: Long): Flow<List<ClassSession>> = sessionDao.observeByCourse(courseId)
     suspend fun getSessions(courseId: Long): List<ClassSession> = sessionDao.getByCourse(courseId)
     fun observeAllSessions(): Flow<List<ClassSession>> = sessionDao.observeAll()

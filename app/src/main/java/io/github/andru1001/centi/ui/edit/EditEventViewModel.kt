@@ -12,13 +12,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
+import io.github.andru1001.centi.academic.EstimatedDate
+import io.github.andru1001.centi.academic.EstimatedDates
 import io.github.andru1001.centi.academic.GradeInput
+import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.data.AttachmentChanges
 import io.github.andru1001.centi.data.AttachmentDraft
+import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
+import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.EventRepository
@@ -62,6 +67,9 @@ data class EditUiState(
     /** Curso propuesto por la foto (aún no existe); se crea al guardar. */
     val newCourseName: String? = null,
     val dateEstimated: Boolean = false,
+    /** Semana del sílabo (si la fecha se calculó a partir de ella). */
+    val week: Int? = null,
+    val dateRule: DateRule = DateRule.AUTO,
     val gradeText: String = "",
     val gradeError: Boolean = false,
     val status: EventStatus = EventStatus.PENDING,
@@ -97,6 +105,30 @@ class EditEventViewModel(
     val courses: StateFlow<List<Course>> = courseRepository.observeAllCourses()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val cycles: StateFlow<List<Cycle>> = courseRepository.observeCycles()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val allSessions: StateFlow<List<ClassSession>> = courseRepository.observeAllSessions()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Ciclo del curso elegido (o el actual) para convertir semanas en fechas. */
+    fun cycleFor(courseId: Long?): Cycle? {
+        val cycleId = courses.value.firstOrNull { it.id == courseId }?.cycleId
+        return cycles.value.firstOrNull { it.id == cycleId } ?: currentCycle.value
+    }
+
+    /** Clases del curso (vacío si no tiene horario). */
+    fun slotsFor(courseId: Long?): List<SessionSlot> =
+        if (courseId == null) emptyList()
+        else allSessions.value.filter { it.courseId == courseId }.map { SessionSlot(it.dayOfWeek, it.startMinute) }
+
+    /** Opciones de fecha estimada (1.ª clase, 2.ª clase, viernes) para la semana de la tarea. */
+    fun estimateOptions(st: EditUiState): List<Pair<DateRule, EstimatedDate>> {
+        val week = st.week ?: return emptyList()
+        val cycle = cycleFor(st.courseId) ?: return emptyList()
+        return EstimatedDates.options(cycle.startEpochDay, week, slotsFor(st.courseId))
+    }
+
     /** Evento cargado: al guardar se parte de él para no perder ningún campo. */
     private var loaded: Event? = null
 
@@ -125,6 +157,8 @@ class EditEventViewModel(
                         type = e.type,
                         courseId = e.courseId,
                         dateEstimated = e.dateEstimated,
+                        week = e.week,
+                        dateRule = e.dateRule,
                         gradeText = e.grade?.let { ValueFormats.number(it) }.orEmpty(),
                         status = e.status,
                         completedAt = e.completedAt,
@@ -161,7 +195,12 @@ class EditEventViewModel(
         )
     }
 
-    fun setCourse(id: Long?) = _state.update { it.copy(courseId = id, newCourseName = null) }
+    fun setCourse(id: Long?) {
+        _state.update { it.copy(courseId = id, newCourseName = null) }
+        // Con otro curso cambia el horario: se recalcula la fecha estimada con la misma regla.
+        val st = _state.value
+        if (st.dateEstimated && st.week != null) applyRule(st.dateRule)
+    }
 
     /** Chip de materia de la foto: elige el curso que coincide o propone crearlo. */
     fun suggestCourse(name: String) {
@@ -188,6 +227,26 @@ class EditEventViewModel(
     /** Cambiar la fecha a mano deja de ser "estimada"; las fechas de semana sí lo son. */
     fun setDate(v: LocalDate, estimated: Boolean = false) =
         _state.update { it.copy(date = v, dateEstimated = estimated) }
+
+    /** Chip "Sem. N" de la foto: fecha de la 1.ª clase de esa semana (o viernes sin horario). */
+    fun pickWeek(week: Int) {
+        _state.update { it.copy(week = week, dateRule = DateRule.AUTO) }
+        applyRule(DateRule.AUTO)
+    }
+
+    /** Elige 1.ª clase, 2.ª clase o viernes: cambia fecha y hora y sigue siendo estimada. */
+    fun applyRule(rule: DateRule) {
+        val st = _state.value
+        val week = st.week ?: return
+        val cycle = cycleFor(st.courseId) ?: return
+        val est = EstimatedDates.forWeek(cycle.startEpochDay, week, slotsFor(st.courseId), rule)
+        _state.update {
+            it.copy(date = est.date, minuteOfDay = est.minuteOfDay, dateEstimated = true, dateRule = rule)
+        }
+    }
+
+    /** "Confirmar fecha": la fecha elegida deja de ser estimada. */
+    fun confirmDate(v: LocalDate) = _state.update { it.copy(date = v, dateEstimated = false) }
 
     fun setGradeText(v: String) = _state.update { it.copy(gradeText = v, gradeError = false) }
     fun setMinuteOfDay(v: Int) = _state.update { it.copy(minuteOfDay = v) }
@@ -369,6 +428,8 @@ class EditEventViewModel(
                 valueOf = if (kind == ValueKind.NONE) "" else valueOf.trim(),
                 courseId = resolvedCourseId,
                 dateEstimated = dateEstimated,
+                week = week,
+                dateRule = dateRule,
                 grade = if (kind == ValueKind.PERCENT) grade else base.grade,
             )
         } else {
@@ -384,6 +445,8 @@ class EditEventViewModel(
                 createdAt = createdAt,
                 courseId = resolvedCourseId,
                 dateEstimated = dateEstimated,
+                week = week,
+                dateRule = dateRule,
                 grade = grade,
             )
         }
