@@ -28,6 +28,19 @@ object DateFormats {
 
     private val weekdaysShort = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
+    /** "Viernes 9 de octubre" (día con mayúscula inicial y sin coma). */
+    fun cardDate(date: LocalDate): String {
+        val names = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+        val months = listOf(
+            "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "octubre", "noviembre", "diciembre",
+        )
+        return "${names[date.dayOfWeek.value - 1]} ${date.dayOfMonth} de ${months[date.monthValue - 1]}"
+    }
+
+    /** "jue" */
+    fun weekdayShort(date: LocalDate): String = weekdaysShort[date.dayOfWeek.value - 1]
+
     /** "mié 16 dic" */
     fun chipDate(date: LocalDate): String =
         "${weekdaysShort[date.dayOfWeek.value - 1]} ${shortDate(date)}"

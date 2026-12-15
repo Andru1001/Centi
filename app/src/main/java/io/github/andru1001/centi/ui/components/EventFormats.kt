@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.util.ValueFormats
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 
@@ -18,3 +19,10 @@ fun accentFor(event: Event, course: Course?): Color {
         else -> centi.eventAccent
     }
 }
+
+/** Esquina de la carta: (grande, pequeño). */
+fun Event.corner(): Pair<String, String> =
+    ValueFormats.corner(valueKind, value, valueOf, type.isAcademic, type.abbr)
+
+/** "15%" / "2p" / "". */
+fun Event.shortValue(): String = ValueFormats.short(valueKind, value)

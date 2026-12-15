@@ -1,0 +1,93 @@
+package io.github.andru1001.centi.centi
+
+import io.github.andru1001.centi.data.EventType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+class CentiSpeechTest {
+    private val now = LocalDateTime.of(2026, 10, 6, 15, 0)
+
+    private fun ctx(
+        pending: List<SpeechTask> = emptyList(),
+        now: LocalDateTime = this.now,
+        done: Int? = null,
+        risks: List<CourseRisk> = emptyList(),
+    ) = SpeechContext(now, pending, legs = 10, justCompletedLegs = done, risks = risks)
+
+    private fun task(title: String, due: LocalDate, w: Double? = null, type: EventType = EventType.PR) =
+        SpeechTask(title, "TECNO", type, due, w)
+
+    @Test
+    fun overdueThenToday() {
+        val m = CentiSpeech.messages(
+            ctx(listOf(task("Informe 1", LocalDate.of(2026, 10, 4)), task("Práctica 2", LocalDate.of(2026, 10, 6), 5.0))),
+        )
+        assertEquals("OVERDUE", m[0].key)
+        assertTrue(m[0].text, m[0].text.contains("hace 2 días"))
+        assertEquals("Informe 1", m[0].highlight)
+        assertEquals("TODAY", m[1].key)
+    }
+
+    @Test
+    fun bigExam() {
+        val m = CentiSpeech.messages(ctx(listOf(task("Examen Escrito 2", LocalDate.of(2026, 10, 10), 30.0, EventType.EE))))
+        assertEquals("BIG_EXAM", m[0].key)
+        assertTrue(m[0].text, m[0].text.contains("30%"))
+        assertTrue(m[0].text, m[0].text.contains("4 días"))
+    }
+
+    @Test
+    fun doneAndMilestone() {
+        val d = CentiSpeech.messages(ctx(done = 35))
+        assertEquals("DONE", d[0].key)
+        assertTrue(d[0].text.contains("35"))
+        val m = CentiSpeech.messages(ctx(done = 25))
+        assertEquals("MILESTONE", m[0].key)
+        assertTrue(m[0].text, m[0].text.contains("gorra"))
+    }
+
+    @Test
+    fun emptyThenGreeting() {
+        val m = CentiSpeech.messages(ctx())
+        assertEquals("EMPTY", m[0].key)
+        assertEquals("GREETING", m[1].key)
+        assertTrue(CentiSpeech.messages(ctx(now = now.withHour(8))).last().text.contains("Buenos días"))
+        assertTrue(CentiSpeech.messages(ctx(now = now.withHour(21))).last().text.contains("Buenas noches"))
+    }
+
+    @Test
+    fun risk() {
+        val m = CentiSpeech.messages(ctx(risks = listOf(CourseRisk("Suelos", 14.0))))
+        val r = m.first { it.key == "RISK" }
+        assertTrue(r.text.contains("Suelos"))
+        assertTrue(r.text.contains("14"))
+        assertFalse(r.text.contains("14,0"))
+    }
+
+    @Test
+    fun deterministicAndTapIndex() {
+        val c = ctx(listOf(task("Informe 1", LocalDate.of(2026, 10, 4))))
+        assertEquals(CentiSpeech.message(c), CentiSpeech.message(c))
+        val all = CentiSpeech.messages(c)
+        assertEquals(all[1], CentiSpeech.message(c, 1))
+        assertEquals(all[0], CentiSpeech.message(c, all.size))
+    }
+
+    @Test
+    fun rotationAcrossDays() {
+        val texts = (0L until 7L).map { d ->
+            CentiSpeech.messages(ctx(now = now.plusDays(d))).first { it.key == "EMPTY" }.text
+        }.toSet()
+        assertTrue(texts.size >= 2)
+    }
+
+    @Test
+    fun freeWeek() {
+        val m = CentiSpeech.messages(ctx(listOf(task("Informe 9", LocalDate.of(2026, 10, 25)))))
+        assertEquals("FREE_WEEK", m[0].key)
+    }
+}

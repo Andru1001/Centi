@@ -13,15 +13,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.DateFormats
@@ -39,7 +47,9 @@ fun TaskTile(
     modifier: Modifier = Modifier,
     asRow: Boolean = false,
 ) {
-    val overdue = event.dueDate.isBefore(today)
+    val accent = accentFor(event, course)
+    val done = event.isDone
+    val overdue = !done && event.dueDate.isBefore(today)
     val relativeColor = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Card(
         modifier = modifier
@@ -52,20 +62,31 @@ fun TaskTile(
                 Modifier
                     .width(6.dp)
                     .fillMaxHeight()
-                    .background(accentFor(event, course)),
+                    .background(accent),
             )
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(
+                Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp).alpha(if (done) 0.6f else 1f),
+            ) {
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = if (asRow) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val typeText = if (event.type.isAcademic) event.type.abbr else event.type.label
+                val kind = listOf(course?.shortName.orEmpty(), typeText).filter { it.isNotBlank() }.joinToString(" · ")
+                if (kind.isNotEmpty()) {
+                    Text(
+                        text = kind,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (asRow) {
-                    val details = listOf(course?.shortName.orEmpty(), DateFormats.time(event.dueMinuteOfDay))
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · ")
-                    Text(text = details, style = MaterialTheme.typography.bodyMedium)
+                    Text(text = DateFormats.time(event.dueMinuteOfDay), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Text(
                         text = "${DateFormats.shortDate(event.dueDate)} · ${DateFormats.time(event.dueMinuteOfDay)}",
@@ -81,11 +102,28 @@ fun TaskTile(
                         color = MaterialTheme.colorScheme.tertiary,
                     )
                 }
-                Text(
-                    text = DateFormats.relativeDue(event.dueDate, today),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = relativeColor,
-                )
+                if (done) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = event.grade?.let { "Hecha · nota ${GradeMath.format1(it)}" } ?: "Hecha",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = DateFormats.relativeDue(event.dueDate, today),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = relativeColor,
+                    )
+                }
             }
         }
     }

@@ -6,44 +6,93 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
+import io.github.andru1001.centi.academic.Eval
+import io.github.andru1001.centi.academic.GradeMath
+import io.github.andru1001.centi.centi.CourseRisk
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseRepository
+import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
+import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
+import java.time.LocalDateTime
 
-/** Compartido por las pestañas Mazo y Todas. */
+/** Estado compartido por las pestañas Mazo y Todas. */
+data class TasksUi(
+    /** Pendientes ordenadas por fecha y hora (las vencidas primero). */
+    val pending: List<Event> = emptyList(),
+    /** Hechas, de la más reciente a la más antigua. */
+    val done: List<Event> = emptyList(),
+    val courses: Map<Long, Course> = emptyMap(),
+    val cycle: Cycle? = null,
+    val legs: Int = 0,
+    val today: LocalDate = LocalDate.now(),
+    val now: LocalDateTime = LocalDateTime.now(),
+    val risks: List<CourseRisk> = emptyList(),
+)
+
+/** Cursos del ciclo con nota pendiente y `13 < necesita <= 20`. */
+fun computeRisks(courses: Collection<Course>, events: List<Event>, cycle: Cycle?): List<CourseRisk> {
+    if (cycle == null) return emptyList()
+    return courses.filter { it.cycleId == cycle.id }.mapNotNull { course ->
+        val evals = events
+            .filter { it.courseId == course.id && it.type.isAcademic && it.valueKind == ValueKind.PERCENT && it.value != null }
+            .map { Eval(it.value ?: 0.0, it.grade) }
+        val needed = GradeMath.course(evals).needed
+        if (needed != null && needed > 13.0 && needed <= 20.0) CourseRisk(course.shortName, needed) else null
+    }
+}
+
 class TasksViewModel(
     repository: EventRepository,
     courseRepository: CourseRepository,
+    private val settings: AppSettings,
 ) : ViewModel() {
 
-    /** Cartas pendientes, ordenadas por fecha y hora (las vencidas quedan primero). */
-    val tasks: StateFlow<List<Event>> = repository.observeAll()
-        .map { list -> list.filter { !it.isDone } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val clock = MutableStateFlow(LocalDateTime.now())
 
-    val courses: StateFlow<Map<Long, Course>> = courseRepository.observeAllCourses()
-        .map { list -> list.associateBy { it.id } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val ui: StateFlow<TasksUi> = combine(
+        repository.observeAll(),
+        courseRepository.observeAllCourses(),
+        courseRepository.observeCurrentCycle(),
+        clock,
+    ) { events, courses, cycle, now ->
+        val byId = courses.associateBy { it.id }
+        TasksUi(
+            pending = events.filter { !it.isDone },
+            done = events.filter { it.isDone }.sortedByDescending { it.completedAt ?: 0L },
+            courses = byId,
+            cycle = cycle,
+            legs = legsCount(events, cycle),
+            today = now.toLocalDate(),
+            now = now,
+            risks = computeRisks(courses, events, cycle),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUi())
 
-    private val _today = MutableStateFlow(LocalDate.now())
-    val today: StateFlow<LocalDate> = _today
+    /** Día hasta el que Centi se calla (epochDay), o null. */
+    val centiHiddenUntil: StateFlow<Long?> = settings.centiHiddenUntil
 
     fun refreshToday() {
-        _today.value = LocalDate.now()
+        clock.value = LocalDateTime.now()
+    }
+
+    fun hideCentiUntilTomorrow(today: LocalDate) {
+        settings.setCentiHiddenUntil(today.toEpochDay())
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CentiApp).container
-                TasksViewModel(container.repository, container.courseRepository)
+                TasksViewModel(container.repository, container.courseRepository, container.settings)
             }
         }
     }

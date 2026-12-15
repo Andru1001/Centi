@@ -1,35 +1,34 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalFoundationApi::class)
 
 package io.github.andru1001.centi.ui.deck
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -56,40 +56,69 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.centi.CentiBubble
+import io.github.andru1001.centi.centi.CentiLayout
+import io.github.andru1001.centi.centi.CentiSpeech
+import io.github.andru1001.centi.centi.CentiView
+import io.github.andru1001.centi.centi.SpeechContext
+import io.github.andru1001.centi.centi.SpeechTask
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskActionsSheet
 import io.github.andru1001.centi.ui.components.rememberCompleteTask
 import io.github.andru1001.centi.ui.components.rememberPermissionsMissing
 import io.github.andru1001.centi.ui.tasks.TasksViewModel
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.min
 
-private const val VISIBLE_CARDS = 4 // superior + 2 detrás + una que aparece con fundido
-private const val SCALE_STEP = 0.06f
+private val STRIPE = 28.dp
 
-private fun mix(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
 @Composable
 fun DeckScreen(
     onEditEvent: (Long) -> Unit,
-    onOpenPermissions: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: TasksViewModel = viewModel(factory = TasksViewModel.Factory),
 ) {
-    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    val courses by viewModel.courses.collectAsStateWithLifecycle()
-    val today by viewModel.today.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val hiddenUntil by viewModel.centiHiddenUntil.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshToday() }
 
+    val completion = LocalTaskCompletion.current
+    val celebration by completion.vm.celebration.collectAsStateWithLifecycle()
     val permissionsMissing = rememberPermissionsMissing()
     val haptic = LocalHapticFeedback.current
     val completeTask = rememberCompleteTask()
     val scope = rememberCoroutineScope()
     val deck = rememberDeckState()
 
+    var filterKey by rememberSaveable { mutableStateOf("all") }
     var topId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastIndex by rememberSaveable { mutableIntStateOf(0) }
-    var throwCount by rememberSaveable { mutableIntStateOf(0) }
+    var tapIndex by rememberSaveable { mutableIntStateOf(0) }
     var sheetEvent by remember { mutableStateOf<Event?>(null) }
 
+    val cycle = ui.cycle
+    val chipCourses = remember(ui.pending, ui.courses, cycle) {
+        val withPending = ui.pending.mapNotNull { it.courseId }.toSet()
+        ui.courses.values
+            .filter { cycle != null && it.cycleId == cycle.id && it.id in withPending }
+            .sortedBy { it.id }
+    }
+    val hasEvents = remember(ui.pending) { ui.pending.any { !it.type.isAcademic } }
+    val requested = DeckFilter.fromKey(filterKey)
+    val filter: DeckFilter = when {
+        requested is DeckFilter.Course && chipCourses.none { it.id == requested.id } -> DeckFilter.All
+        requested == DeckFilter.Events && !hasEvents -> DeckFilter.All
+        else -> requested
+    }
+
+    val tasks = remember(ui.pending, filter) {
+        ui.pending.filter { filter.matches(it.courseId, it.type.isAcademic) }
+    }
     val ids = remember(tasks) { tasks.map { it.id } }
     val byId = remember(tasks) { tasks.associateBy { it.id } }
     val n = ids.size
@@ -102,7 +131,6 @@ fun DeckScreen(
     val topEvent: Event? = ids.getOrNull(topIndex)?.let { byId[it] }
 
     val advance: () -> Unit = {
-        throwCount++
         if (ids.isNotEmpty()) {
             val next = nextIndex(topIndex, ids.size)
             topId = ids[next]
@@ -113,157 +141,228 @@ fun DeckScreen(
     val currentTop by rememberUpdatedState(topEvent)
     val currentOnEdit by rememberUpdatedState(onEditEvent)
     val currentComplete by rememberUpdatedState(completeTask)
+    val currentN by rememberUpdatedState(n)
 
-    // Con una sola tarea la carta "vuelve" al frente con una entrada animada.
-    val entry = remember { Animatable(1f) }
-    LaunchedEffect(throwCount) {
-        if (throwCount > 0 && n == 1) {
-            entry.snapTo(0.9f)
-            entry.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 400f))
+    // Centi: contexto del globo y mensaje.
+    val speechCtx = remember(ui, celebration) {
+        SpeechContext(
+            now = ui.now,
+            pending = ui.pending.map {
+                SpeechTask(
+                    title = it.title,
+                    courseShort = it.courseId?.let { id -> ui.courses[id]?.shortName },
+                    type = it.type,
+                    due = it.dueDate,
+                    weightPercent = if (it.valueKind == ValueKind.PERCENT) it.value else null,
+                )
+            },
+            legs = ui.legs,
+            justCompletedLegs = celebration?.legsAfter,
+            risks = ui.risks,
+        )
+    }
+    LaunchedEffect(celebration?.eventId) { tapIndex = 0 }
+    val message = remember(speechCtx, tapIndex) { CentiSpeech.message(speechCtx, tapIndex) }
+    val bubbleHidden = hiddenUntil?.let { it >= ui.today.toEpochDay() } ?: false
+    val nextMessage: () -> Unit = { tapIndex++ }
+    val hideCenti: () -> Unit = {
+        viewModel.hideCentiUntilTomorrow(ui.today)
+        scope.launch {
+            completion.host.currentSnackbarData?.dismiss()
+            completion.host.showSnackbar("Centi se calla hasta mañana")
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = onOpenPermissions) {
-                        if (permissionsMissing) {
-                            Icon(
-                                Icons.Default.Warning,
-                                contentDescription = stringResource(R.string.open_permissions),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        } else {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.open_permissions),
-                            )
-                        }
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        DeckHeader(permissionsMissing = permissionsMissing, onOpenSettings = onOpenSettings)
+        Spacer(Modifier.height(4.dp))
+        DeckCycleLine(
+            cycle = cycle,
+            today = ui.today,
+            cardText = if (n > 0) "carta ${topIndex + 1} de $n" else null,
+        )
+        Spacer(Modifier.height(12.dp))
+        DeckFilterChips(
+            courses = chipCourses,
+            hasEvents = hasEvents,
+            selected = filter,
+            onSelect = { filterKey = it.toKey() },
+        )
+
         if (n == 0) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    stringResource(R.string.deck_empty_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center,
+                CentiView(
+                    legs = ui.legs,
+                    modifier = Modifier.size(160.dp, 110.dp),
+                    celebrateKey = celebration?.eventId ?: 0L,
                 )
-                Text(
-                    stringResource(R.string.deck_empty_text),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        } else {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-                val throwDistance = DeckState.THROW_DISTANCE_FRACTION * widthPx
-                Column(Modifier.fillMaxSize()) {
+                Spacer(Modifier.height(12.dp))
+                if (!bubbleHidden) {
+                    CentiBubble(message = message, onNext = nextMessage, onHide = hideCenti)
+                } else {
                     Text(
-                        text = "${topIndex + 1} / $n",
-                        style = MaterialTheme.typography.labelLarge,
+                        stringResource(R.string.deck_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 88.dp),
-                    ) {
-                        val visible = visibleIds(ids, topIndex, VISIBLE_CARDS)
-                        for (d in visible.indices.reversed()) {
-                            val event = byId[visible[d]] ?: continue
-                            key(event.id) {
-                                DeckCard(
-                                    event = event,
-                                    course = event.courseId?.let { courses[it] },
-                                    today = today,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .zIndex(-d.toFloat())
-                                        .graphicsLayer {
-                                            val o = deck.offset.value
-                                            if (d == 0) {
-                                                translationX = o.x
-                                                translationY = o.y
-                                                rotationZ = (o.x / widthPx * ROTATION_FACTOR)
-                                                    .coerceIn(-MAX_ROTATION, MAX_ROTATION)
-                                                transformOrigin = TransformOrigin(0.5f, 1f)
-                                                scaleX = entry.value
-                                                scaleY = entry.value
-                                            } else {
-                                                val progress = minOf(1f, abs(o.x) / throwDistance)
-                                                val lift = 16.dp.toPx()
-                                                val scale = mix(
-                                                    1f - SCALE_STEP * d,
-                                                    1f - SCALE_STEP * (d - 1),
-                                                    progress,
-                                                )
-                                                scaleX = scale
-                                                scaleY = scale
-                                                translationY = mix(lift * d, lift * (d - 1), progress)
-                                                alpha = if (d >= 3) progress else 1f
-                                            }
-                                        },
-                                )
+                }
+            }
+            Spacer(Modifier.height(96.dp))
+        } else {
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+            ) {
+                val density = LocalDensity.current
+                val widthPx = with(density) { maxWidth.toPx() }
+                val stripePx = with(density) { STRIPE.toPx() }
+                val throwDistance = DeckState.THROW_DISTANCE_FRACTION * widthPx
+                val back = min(n - 1, MAX_BACK)
+                val reserve: Dp by animateDpAsState(STRIPE * back, label = "reserve")
+                val visible = visibleIds(ids, topIndex, MAX_BACK + 2)
+
+                for (d in visible.indices.reversed()) {
+                    val event = byId[visible[d]] ?: continue
+                    key(event.id) {
+                        val returning = d == 0 && deck.phase == DeckPhase.RETURN
+                        val faceAlpha: () -> Float = {
+                            val p = if (deck.phase == DeckPhase.RETURN) 1f
+                            else min(1f, abs(deck.offset.value.x) / throwDistance)
+                            when {
+                                d == 0 ->
+                                    if (deck.phase == DeckPhase.RETURN && deck.returnTarget > 0) {
+                                        1f - deck.returnProgress.value
+                                    } else {
+                                        1f
+                                    }
+                                d == 1 -> p
+                                else -> 0f
                             }
                         }
-
-                        // Capa de gestos estable: no depende de qué carta esté arriba.
-                        val topTitle = topEvent?.title.orEmpty()
-                        val nextLabel = stringResource(R.string.deck_next)
-                        val doneLabel = stringResource(R.string.mark_completed)
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .pointerInput(widthPx) {
-                                    with(deck) {
-                                        detectDeckGestures(scope, widthPx) { currentAdvance() }
+                                .zIndex(if (returning) -100f else -d.toFloat())
+                                .padding(top = reserve)
+                                .graphicsLayer {
+                                    val o = deck.offset.value
+                                    val ph = deck.phase
+                                    val p = if (ph == DeckPhase.RETURN) 1f else min(1f, abs(o.x) / throwDistance)
+                                    if (d == 0) {
+                                        // Origen abajo (como en v2) para girar; en RETURN se compensa la escala
+                                        // para que equivalga a escalar desde arriba, sin saltos.
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                        val rot = (o.x / widthPx * ROTATION_FACTOR).coerceIn(-MAX_ROTATION, MAX_ROTATION)
+                                        if (ph == DeckPhase.RETURN) {
+                                            val q = deck.returnProgress.value
+                                            val t = deck.returnTarget
+                                            val sc = lerp(1f, 1f - SCALE_STEP * t, q)
+                                            translationX = lerp(o.x, 0f, q)
+                                            translationY = lerp(o.y, -t * stripePx, q) - size.height * (1f - sc)
+                                            rotationZ = lerp(rot, 0f, q)
+                                            scaleX = sc
+                                            scaleY = sc
+                                            alpha = if (n - 1 > MAX_BACK) 1f - q else 1f
+                                        } else {
+                                            translationX = o.x
+                                            translationY = o.y
+                                            rotationZ = rot
+                                        }
+                                    } else {
+                                        transformOrigin = TransformOrigin(0.5f, 0f)
+                                        val dv = d - p
+                                        translationY = -dv * stripePx
+                                        val sc = 1f - SCALE_STEP * dv
+                                        scaleX = sc
+                                        scaleY = sc
+                                        alpha = if (d == MAX_BACK + 1) p else 1f
                                     }
-                                }
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onTap = {
-                                            if (deck.isIdle) currentTop?.let { currentOnEdit(it.id) }
-                                        },
-                                        onLongPress = {
-                                            if (deck.isIdle) {
-                                                currentTop?.let {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    sheetEvent = it
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
-                                .semantics {
-                                    contentDescription = topTitle
-                                    customActions = listOf(
-                                        CustomAccessibilityAction(nextLabel) {
-                                            deck.throwNow(scope, widthPx) { currentAdvance() }
-                                            true
-                                        },
-                                        CustomAccessibilityAction(doneLabel) {
-                                            currentTop?.let { currentComplete(it) }
-                                            true
-                                        },
-                                    )
                                 },
-                        )
+                        ) {
+                            val course = event.courseId?.let { ui.courses[it] }
+                            DeckCardFace(
+                                event = event,
+                                course = course,
+                                today = ui.today,
+                                cycle = cycle,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = faceAlpha() },
+                            )
+                            DeckStripe(
+                                event = event,
+                                course = course,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - faceAlpha() },
+                            )
+                        }
                     }
+                }
+
+                // Capa de gestos estable: no depende de qué carta esté arriba.
+                val topTitle = topEvent?.title.orEmpty()
+                val nextLabel = stringResource(R.string.deck_next)
+                val doneLabel = stringResource(R.string.mark_completed)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(widthPx) {
+                            with(deck) {
+                                detectDeckGestures(scope, widthPx, { currentN }) { currentAdvance() }
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (deck.isIdle) currentTop?.let { currentOnEdit(it.id) }
+                                },
+                                onLongPress = {
+                                    if (deck.isIdle) {
+                                        currentTop?.let {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            sheetEvent = it
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        .semantics {
+                            contentDescription = topTitle
+                            customActions = listOf(
+                                CustomAccessibilityAction(nextLabel) {
+                                    deck.throwNow(scope, widthPx, currentN) { currentAdvance() }
+                                    true
+                                },
+                                CustomAccessibilityAction(doneLabel) {
+                                    currentTop?.let { currentComplete(it) }
+                                    true
+                                },
+                            )
+                        },
+                )
+            }
+
+            // Fila de Centi: abajo a la izquierda, con sitio a la derecha para el FAB.
+            Row(
+                Modifier.fillMaxWidth().height(96.dp).padding(start = 12.dp, end = 88.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CentiView(
+                    legs = ui.legs,
+                    segments = CentiLayout.MINI_SEGMENTS,
+                    modifier = Modifier
+                        .size(72.dp, 64.dp)
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = nextMessage,
+                            onLongClick = hideCenti,
+                        ),
+                    celebrateKey = celebration?.eventId ?: 0L,
+                )
+                Spacer(Modifier.width(8.dp))
+                if (!bubbleHidden) {
+                    CentiBubble(message = message, onNext = nextMessage, onHide = hideCenti, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -272,8 +371,8 @@ fun DeckScreen(
     sheetEvent?.let { event ->
         TaskActionsSheet(
             event = event,
-            course = event.courseId?.let { courses[it] },
-            today = today,
+            course = event.courseId?.let { ui.courses[it] },
+            today = ui.today,
             onDismiss = { sheetEvent = null },
             onComplete = completeTask,
             onEdit = { onEditEvent(it.id) },

@@ -2,6 +2,7 @@ package io.github.andru1001.centi.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -14,6 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import io.github.andru1001.centi.centi.CentiLayout
+import io.github.andru1001.centi.centi.CentiView
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.valueLabel
@@ -22,6 +26,7 @@ import io.github.andru1001.centi.util.valueLabel
 @Composable
 fun GradeDialog(
     event: Event,
+    legs: Int,
     onSave: (Double) -> Unit,
     onLater: () -> Unit,
 ) {
@@ -29,6 +34,13 @@ fun GradeDialog(
     var showError by rememberSaveable(event.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onLater,
+        icon = {
+            CentiView(
+                legs = legs,
+                segments = CentiLayout.MINI_SEGMENTS,
+                modifier = Modifier.size(64.dp, 48.dp),
+            )
+        },
         title = { Text("¿Qué nota sacaste?") },
         text = {
             Column {

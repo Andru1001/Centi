@@ -7,14 +7,20 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -25,12 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -45,6 +54,7 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.ui.all.AllTasksScreen
 import io.github.andru1001.centi.ui.calendar.CalendarScreen
 import io.github.andru1001.centi.ui.edit.EditEventScreen
+import io.github.andru1001.centi.ui.components.ComingSoonScreen
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskCompletionHost
 import io.github.andru1001.centi.ui.deck.DeckScreen
@@ -56,6 +66,8 @@ object Routes {
     const val DECK = "mazo"
     const val ALL = "todas"
     const val CALENDAR = "calendario"
+    const val GRADES = "notas"
+    const val IMPORT = "importar"
     const val EDIT = "editar?eventId={eventId}&pick={pick}"
     const val SETTINGS = "ajustes"
 
@@ -71,7 +83,8 @@ fun CentiNavHost(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isMainRoute = currentRoute == Routes.DECK || currentRoute == Routes.ALL || currentRoute == Routes.CALENDAR
+    val isMainRoute = currentRoute == Routes.DECK || currentRoute == Routes.ALL ||
+        currentRoute == Routes.CALENDAR || currentRoute == Routes.GRADES
 
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -90,6 +103,7 @@ fun CentiNavHost(
         TaskCompletionHost(snackbarHostState, scope, completionVm)
     }
     val gradePrompt by completionVm.gradePrompt.collectAsStateWithLifecycle()
+    val legs by completionVm.legs.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalTaskCompletion provides completionHost) {
     Scaffold(
@@ -116,13 +130,54 @@ fun CentiNavHost(
                         icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                         label = { Text(stringResource(R.string.nav_calendar)) },
                     )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.GRADES,
+                        onClick = { navigateToTab(navController, Routes.GRADES) },
+                        icon = { Icon(painterResource(R.drawable.ic_grades), contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_grades)) },
+                    )
                 }
             }
         },
         floatingActionButton = {
             if (isMainRoute) {
-                FloatingActionButton(onClick = { navController.navigate(Routes.edit()) }) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_event))
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    FloatingActionButton(
+                        onClick = { menuOpen = true },
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(64.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_event))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.fab_new)) },
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                navController.navigate(Routes.edit())
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.fab_import)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_syllabus), contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                navController.navigate(Routes.IMPORT)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.fab_photo)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                navController.navigate(Routes.edit(pick = "photo"))
+                            },
+                        )
+                    }
                 }
             }
         },
@@ -135,7 +190,7 @@ fun CentiNavHost(
             composable(Routes.DECK) {
                 DeckScreen(
                     onEditEvent = { navController.navigate(Routes.edit(it)) },
-                    onOpenPermissions = { navController.navigate(Routes.SETTINGS) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 )
             }
             composable(Routes.ALL) {
@@ -143,6 +198,21 @@ fun CentiNavHost(
             }
             composable(Routes.CALENDAR) {
                 CalendarScreen(onEditEvent = { navController.navigate(Routes.edit(it)) })
+            }
+            composable(Routes.GRADES) {
+                ComingSoonScreen(
+                    title = stringResource(R.string.nav_grades),
+                    text = stringResource(R.string.soon_grades),
+                    legs = legs,
+                )
+            }
+            composable(Routes.IMPORT) {
+                ComingSoonScreen(
+                    title = stringResource(R.string.fab_import),
+                    text = stringResource(R.string.soon_import),
+                    legs = legs,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(
                 route = Routes.EDIT,
@@ -172,6 +242,7 @@ fun CentiNavHost(
     gradePrompt?.let { event ->
         GradeDialog(
             event = event,
+            legs = legs,
             onSave = { grade ->
                 completionVm.setGrade(event.id, grade)
                 completionVm.gradePrompt.value = null

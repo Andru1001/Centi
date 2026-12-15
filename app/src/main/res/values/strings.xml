@@ -43,6 +43,15 @@
     <string name="nav_deck">Mazo</string>
     <string name="nav_all">Todas</string>
     <string name="nav_calendar">Calendario</string>
+    <string name="nav_grades">Notas</string>
+    <string name="show_done">Mostrar hechas</string>
+    <string name="section_done">Hechas</string>
+    <string name="fab_new">Nueva carta</string>
+    <string name="fab_import">Importar sílabo (PDF)</string>
+    <string name="fab_photo">Desde foto o PDF</string>
+    <string name="soon_title">Próximamente</string>
+    <string name="soon_grades">Aquí verás tus notas por curso, el promedio ponderado y las patas de Centi.</string>
+    <string name="soon_import">Pronto podrás importar el sílabo en PDF y crear todas las cartas de una vez.</string>
     <string name="add_event">Añadir carta</string>
     <string name="mark_completed">Marcar como hecha</string>
     <string name="action_edit">Editar</string>
@@ -50,8 +59,8 @@
     <string name="deck_empty_text">Toca + para añadir una tarea.</string>
     <string name="deck_overdue">Vencida</string>
     <string name="deck_next">Pasar a la siguiente</string>
-    <string name="tasks_count_one">1 tarea</string>
-    <string name="tasks_count_other">%1$d tareas</string>
+    <string name="tasks_count_one">1 pendiente</string>
+    <string name="tasks_count_other">%1$d pendientes</string>
     <string name="section_overdue">Vencidas</string>
     <string name="section_this_week">Esta semana</string>
     <string name="section_next_week">Próxima semana</string>

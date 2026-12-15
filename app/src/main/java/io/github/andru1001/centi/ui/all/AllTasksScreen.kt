@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +53,11 @@ fun AllTasksScreen(
     onEditEvent: (Long) -> Unit,
     viewModel: TasksViewModel = viewModel(factory = TasksViewModel.Factory),
 ) {
-    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    val courses by viewModel.courses.collectAsStateWithLifecycle()
-    val today by viewModel.today.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val tasks = ui.pending
+    val courses = ui.courses
+    val today = ui.today
+    var showDone by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshToday() }
 
     val haptic = LocalHapticFeedback.current
@@ -68,9 +72,26 @@ fun AllTasksScreen(
         buildSections(tasks, today, labelOverdue, labelThisWeek, labelNextWeek, labelLater)
     }
 
+    val labelDone = stringResource(R.string.section_done)
+    val allSections = remember(sections, showDone, ui.done, labelDone) {
+        if (showDone && ui.done.isNotEmpty()) sections + TaskSection(labelDone, ui.done) else sections
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_all)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_all)) },
+                actions = {
+                    FilterChip(
+                        selected = showDone,
+                        onClick = { showDone = !showDone },
+                        label = { Text(stringResource(R.string.show_done)) },
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                },
+            )
+        },
     ) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(160.dp),
@@ -82,7 +103,7 @@ fun AllTasksScreen(
             item(key = "permissions", span = { GridItemSpan(maxLineSpan) }) {
                 PermissionsCard(Modifier.padding(top = 8.dp))
             }
-            if (tasks.isEmpty()) {
+            if (tasks.isEmpty() && !(showDone && ui.done.isNotEmpty())) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.deck_empty_title))
@@ -101,7 +122,7 @@ fun AllTasksScreen(
                     )
                 }
             }
-            sections.forEach { section ->
+            allSections.forEach { section ->
                 item(key = "header-${section.label}", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         text = section.label,
@@ -117,8 +138,10 @@ fun AllTasksScreen(
                         today = today,
                         onClick = { onEditEvent(event.id) },
                         onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selected = event
+                            if (!event.isDone) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selected = event
+                            }
                         },
                     )
                 }
