@@ -110,6 +110,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.pdfbox.android)
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
     testImplementation(libs.gson)

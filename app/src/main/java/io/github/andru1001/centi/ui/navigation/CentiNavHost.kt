@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -54,11 +55,11 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.ui.all.AllTasksScreen
 import io.github.andru1001.centi.ui.calendar.CalendarScreen
 import io.github.andru1001.centi.ui.edit.EditEventScreen
-import io.github.andru1001.centi.ui.components.ComingSoonScreen
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskCompletionHost
 import io.github.andru1001.centi.ui.deck.DeckScreen
 import io.github.andru1001.centi.ui.grades.CourseDetailScreen
+import io.github.andru1001.centi.ui.importer.ImportSyllabusScreen
 import io.github.andru1001.centi.ui.grades.GradesScreen
 import io.github.andru1001.centi.ui.components.GradeDialog
 import io.github.andru1001.centi.ui.settings.SettingsScreen
@@ -217,11 +218,19 @@ fun CentiNavHost(
                 )
             }
             composable(Routes.IMPORT) {
-                ComingSoonScreen(
-                    title = stringResource(R.string.fab_import),
-                    text = stringResource(R.string.soon_import),
-                    legs = legs,
-                    onBack = { navController.popBackStack() },
+                ImportSyllabusScreen(
+                    onClose = { navController.popBackStack() },
+                    onManual = {
+                        navController.popBackStack()
+                        navController.navigate(Routes.edit())
+                    },
+                    onDone = { count ->
+                        navController.popBackStack()
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(if (count == 1) "1 carta creada" else "$count cartas creadas")
+                        }
+                    },
                 )
             }
             composable(

@@ -21,6 +21,8 @@ class EventRepository(
 
     suspend fun getById(id: Long): Event? = dao.getById(id)
 
+    suspend fun getByCourse(courseId: Long): List<Event> = dao.getByCourse(courseId)
+
     suspend fun save(event: Event): Long {
         val id = if (event.id == 0L) {
             dao.insert(event)

@@ -5,6 +5,7 @@ import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import io.github.andru1001.centi.syllabus.PdfToken
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -18,6 +19,15 @@ class TextRecognizerHelper {
         return result.textBlocks
             .flatMap { it.lines }
             .map { OcrLine(it.text, it.boundingBox?.height()?.toFloat() ?: 0f) }
+    }
+
+    /** Palabras con caja (x, y de la línea base aproximada, ancho y alto) para el parser del sílabo. */
+    suspend fun recognizeTokens(bitmap: Bitmap, page: Int): List<PdfToken> {
+        val result = recognizerLazy.value.process(InputImage.fromBitmap(bitmap, 0)).await()
+        return result.textBlocks.flatMap { it.lines }.flatMap { it.elements }.mapNotNull { e ->
+            val r = e.boundingBox ?: return@mapNotNull null
+            PdfToken(page, r.left.toFloat(), r.bottom - 0.2f * r.height(), r.width().toFloat(), r.height().toFloat(), e.text)
+        }
     }
 
     fun close() {
