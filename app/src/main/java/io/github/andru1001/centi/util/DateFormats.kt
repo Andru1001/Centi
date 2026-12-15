@@ -44,23 +44,3 @@ object DateFormats {
         }
     }
 }
-
-object ValueFormats {
-    /** "15", "2,5" */
-    fun number(v: Double): String =
-        if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString().replace('.', ',')
-
-    fun label(event: io.github.andru1001.centi.data.Event): String? =
-        label(event.valueKind, event.value, event.valueOf)
-
-    /** "15 % · nota de EVC" o "8 pts · Examen parcial"; null si no hay valor. */
-    fun label(kind: io.github.andru1001.centi.data.ValueKind, value: Double?, of: String): String? {
-        if (value == null) return null
-        val head = when (kind) {
-            io.github.andru1001.centi.data.ValueKind.PERCENT -> "${number(value)} %"
-            io.github.andru1001.centi.data.ValueKind.POINTS -> "${number(value)} pts"
-            io.github.andru1001.centi.data.ValueKind.NONE -> return null
-        }
-        return if (of.isBlank()) head else "$head · ${of.trim()}"
-    }
-}

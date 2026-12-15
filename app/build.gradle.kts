@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "2.0.$versionCode"
+        versionName = "3.0.$versionCode"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -63,6 +63,16 @@ android {
         compose = true
     }
 
+    testOptions {
+        unitTests.all {
+            it.systemProperty("room.schemaDir", "$projectDir/schemas")
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -101,4 +111,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.mlkit.text.recognition)
     testImplementation(libs.junit)
+    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.gson)
 }

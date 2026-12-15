@@ -1,5 +1,6 @@
 package io.github.andru1001.centi.ocr
 
+import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
 import org.junit.Assert.assertEquals
@@ -113,23 +114,25 @@ class SuggestionParserTest {
 
     // ------------------------------------------------------------------ tipo
 
-    @Test fun type33_exam() = assertEquals(listOf(EventType.EXAMEN), parse("EXAMEN PARCIAL").types)
+    @Test fun type33_exam() = assertEquals(listOf(EventType.EE), parse("EXAMEN PARCIAL").types)
 
     @Test fun type34_practicaCalificada() =
-        assertEquals(listOf(EventType.EXAMEN), parse("Práctica Calificada 2").types)
+        assertEquals(listOf(EventType.PR), parse("Práctica Calificada 2").types)
 
     @Test fun type35_informeFinalIsTask() =
-        assertEquals(listOf(EventType.TAREA), parse("Entrega del informe final").types)
+        assertEquals(listOf(EventType.TA), parse("Entrega del informe final").types)
 
-    @Test fun type36_ta() = assertEquals(listOf(EventType.TAREA), parse("TA 3").types)
+    @Test fun type36_ta() = assertEquals(listOf(EventType.TA), parse("TA 3").types)
 
     @Test fun type37_webinar() = assertEquals(listOf(EventType.CONGRESO), parse("Webinar: IA en salud").types)
 
     @Test fun type38_both() {
         val types = parse("Seminario de tesis - entrega de avance").types
         assertTrue(EventType.CONGRESO in types)
-        assertTrue(EventType.TAREA in types)
+        assertTrue(EventType.TA in types)
     }
+
+    @Test fun type39b_charla() = assertEquals(listOf(EventType.CHARLA), parse("Charla: concreto 3D").types)
 
     @Test fun type39_empty() = assertEquals(emptyList<EventType>(), parse("").types)
 
@@ -194,12 +197,12 @@ class SuggestionParserTest {
 
     @Test fun weeks_parsed() = assertEquals(listOf(7, 13), parse("Semana 7 y semana 13, semana 7").weeks)
 
-    @Test fun weekToDate_fridayOfWeek() {
-        val start = LocalDate.of(2026, 8, 17)
-        assertEquals(LocalDate.of(2026, 8, 21), weekToDate(start, 1))
-        assertEquals(LocalDate.of(2026, 10, 2), weekToDate(start, 7))
+    @Test fun fridayOfWeek_cycleMath() {
+        val start = LocalDate.of(2026, 8, 17).toEpochDay()
+        assertEquals(LocalDate.of(2026, 8, 21), CycleMath.fridayOfWeek(start, 1))
+        assertEquals(LocalDate.of(2026, 10, 2), CycleMath.fridayOfWeek(start, 7))
         // Un inicio que no es lunes se normaliza al lunes de esa semana.
-        assertEquals(LocalDate.of(2026, 8, 21), weekToDate(LocalDate.of(2026, 8, 19), 1))
+        assertEquals(LocalDate.of(2026, 8, 21), CycleMath.fridayOfWeek(LocalDate.of(2026, 8, 19).toEpochDay(), 1))
     }
 
     @Test fun rubric_integral() {
@@ -214,7 +217,7 @@ class SuggestionParserTest {
             ),
             s.values,
         )
-        assertEquals(EventType.TAREA, s.types[0])
+        assertEquals(EventType.TA, s.types[0])
         assertEquals("Trabajo de investigación", s.titles[0])
         assertTrue("Avance (exposición corta)" in s.titles)
         assertTrue("Entrega final" in s.titles)

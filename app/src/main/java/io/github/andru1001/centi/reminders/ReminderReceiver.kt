@@ -25,12 +25,13 @@ class ReminderReceiver : BroadcastReceiver() {
                             container.notificationHelper.showTest()
                         } else {
                             val event = container.repository.getById(eventId)
-                            if (event != null) {
-                                container.notificationHelper.show(event, offset)
+                            if (event != null && !event.isDone) {
+                                val course = event.courseId?.let { container.courseRepository.getCourse(it) }
+                                container.notificationHelper.show(event, course, offset)
                             }
                         }
                     }
-                    ACTION_MARK_DONE -> container.repository.deleteById(eventId)
+                    ACTION_MARK_DONE -> container.repository.markDoneById(eventId)
                 }
             } finally {
                 pending.finish()

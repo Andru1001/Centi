@@ -11,8 +11,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.andru1001.centi.MainActivity
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.DateFormats
+import io.github.andru1001.centi.util.valueLabel
 
 class NotificationHelper(private val context: Context) {
 
@@ -26,16 +28,17 @@ class NotificationHelper(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun show(event: Event, offset: Int) {
+    fun show(event: Event, course: Course?, offset: Int) {
         val requestCode = requestCode(event.id, offset)
-        val title = if (offset == 1) {
-            context.getString(R.string.notif_tomorrow, event.title)
-        } else {
-            context.getString(R.string.notif_in_days, offset, event.title)
+        val title = when (offset) {
+            1 -> context.getString(R.string.notif_tomorrow, event.title)
+            7 -> context.getString(R.string.notif_in_week, event.title)
+            else -> context.getString(R.string.notif_in_days, offset, event.title)
         }
         val text = listOf(
-            context.getString(event.type.labelRes),
-            event.subject,
+            event.type.badgeText,
+            course?.shortName.orEmpty(),
+            event.valueLabel().orEmpty(),
             "${DateFormats.longDate(event.dueDate)} ${DateFormats.time(event.dueMinuteOfDay)}",
         ).filter { it.isNotBlank() }.joinToString(" · ")
 

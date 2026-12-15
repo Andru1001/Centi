@@ -13,12 +13,15 @@ import java.time.ZoneId
 class ReminderScheduler(
     private val context: Context,
     private val notificationHelper: NotificationHelper,
+    private val weighted: () -> Boolean,
 ) {
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
     fun schedule(event: Event) {
         cancelAlarms(event.id)
-        val triggers = computeTriggers(event.dueDate, Instant.now(), ZoneId.systemDefault())
+        if (event.isDone) return
+        val offsets = reminderOffsets(event.type, event.valueKind, event.value, weighted())
+        val triggers = computeTriggers(event.dueDate, offsets, Instant.now(), ZoneId.systemDefault())
         for ((offset, instant) in triggers) {
             val intent = reminderIntent()
                 .putExtra(MainActivity.EXTRA_EVENT_ID, event.id)
@@ -35,7 +38,7 @@ class ReminderScheduler(
 
     fun cancel(eventId: Long) {
         cancelAlarms(eventId)
-        for (offset in REMINDER_OFFSETS_DAYS) {
+        for (offset in ALL_REMINDER_OFFSETS) {
             notificationHelper.cancel(NotificationHelper.requestCode(eventId, offset))
         }
     }
@@ -61,7 +64,7 @@ class ReminderScheduler(
         Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_REMIND)
 
     private fun cancelAlarms(eventId: Long) {
-        for (offset in REMINDER_OFFSETS_DAYS) {
+        for (offset in ALL_REMINDER_OFFSETS) {
             val pi = PendingIntent.getBroadcast(
                 context,
                 NotificationHelper.requestCode(eventId, offset),

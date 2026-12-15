@@ -16,6 +16,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+      - name: Esquema Room (revisión)
+        if: always()
+        run: cat app/schemas/io.github.andru1001.centi.data.AppDatabase/2.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: room-schemas-${{ github.run_number }}
+          path: app/schemas/
+          if-no-files-found: ignore
+      - name: R8 sin firma (comprueba reglas aunque no haya keystore)
+        if: env.HAS_KEYSTORE != 'true'
+        run: ./gradlew assembleRelease --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: centi-debug-${{ github.run_number }}

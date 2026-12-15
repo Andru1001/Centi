@@ -256,19 +256,21 @@ object SuggestionParser {
     private fun words(vararg alternatives: String): List<Regex> =
         alternatives.map { Regex("\\b(?:$it)\\b") }
 
-    private val EXAMEN_WORDS = words(
-        "examen(?:es)?", "parcial(?:es)?", "practicas? calificadas?", "evaluacion(?:es)?",
-        "pruebas?", "quiz(?:es)?", "pc\\s?\\d",
+    private val EE_WORDS = words(
+        "examen(?:es)?", "parcial(?:es)?", "evaluacion(?:es)?", "pruebas?", "quiz(?:es)?",
     )
     private val FINAL_WORD = Regex("\\bfinal(?:es)?\\b")
     private val NOT_FINAL_PREFIX = listOf("trabajo", "informe", "proyecto", "entrega")
-    private val TAREA_WORDS = words(
+    private val PR_WORDS = words("practicas? calificadas?", "practicas?", "pc\\s?\\d")
+    private val TA_WORDS = words(
         "tareas?", "entregas?", "trabajos?", "informes?", "proyectos?", "ensayos?", "monografias?",
     )
-    private val TAREA_ABBREVIATION = Regex("\\bTA\\s?\\d*\\b") // distingue mayúsculas: sobre el original
+    private val TA_ABBREVIATION = Regex("\\bTA\\s?\\d*\\b") // distingue mayúsculas: sobre el original
     private val CONGRESO_WORDS = words(
-        "congresos?", "conferencias?", "seminarios?", "charlas?", "webinars?", "simposios?", "jornadas?",
+        "congresos?", "conferencias?", "seminarios?", "simposios?", "jornadas?", "webinars?",
     )
+    private val CHARLA_WORDS = words("charlas?", "ponencias?")
+    private val TALLER_WORDS = words("talleres", "taller", "workshops?")
 
     private class Score(var points: Double = 0.0, var first: Int = Int.MAX_VALUE) {
         fun hit(at: Int, weight: Double = 1.0) {
@@ -279,29 +281,39 @@ object SuggestionParser {
 
     private fun findTypes(original: String): List<EventType> {
         val norm = normalize(original)
-        val examen = Score()
-        val tarea = Score()
+        val ee = Score()
+        val pr = Score()
+        val ta = Score()
         val congreso = Score()
-        for (r in EXAMEN_WORDS) r.findAll(norm).forEach { examen.hit(it.range.first) }
+        val charla = Score()
+        val taller = Score()
+        for (r in EE_WORDS) r.findAll(norm).forEach { ee.hit(it.range.first) }
         for (m in FINAL_WORD.findAll(norm)) {
             val before = norm.substring(0, m.range.first).trimEnd()
-            if (NOT_FINAL_PREFIX.none { before.endsWith(it) }) examen.hit(m.range.first, 0.5)
+            if (NOT_FINAL_PREFIX.none { before.endsWith(it) }) ee.hit(m.range.first, 0.5)
         }
-        for (r in TAREA_WORDS) r.findAll(norm).forEach { tarea.hit(it.range.first) }
-        TAREA_ABBREVIATION.findAll(original).forEach { tarea.hit(it.range.first) }
+        for (r in PR_WORDS) r.findAll(norm).forEach { pr.hit(it.range.first) }
+        for (r in TA_WORDS) r.findAll(norm).forEach { ta.hit(it.range.first) }
+        TA_ABBREVIATION.findAll(original).forEach { ta.hit(it.range.first) }
         for (r in CONGRESO_WORDS) r.findAll(norm).forEach { congreso.hit(it.range.first) }
+        for (r in CHARLA_WORDS) r.findAll(norm).forEach { charla.hit(it.range.first) }
+        for (r in TALLER_WORDS) r.findAll(norm).forEach { taller.hit(it.range.first) }
 
         return listOf(
-            EventType.EXAMEN to examen,
-            EventType.TAREA to tarea,
+            EventType.EE to ee,
+            EventType.PR to pr,
+            EventType.TA to ta,
             EventType.CONGRESO to congreso,
+            EventType.CHARLA to charla,
+            EventType.TALLER to taller,
         ).filter { it.second.points > 0 }
             .sortedWith(compareByDescending<Pair<EventType, Score>> { it.second.points }.thenBy { it.second.first })
             .map { it.first }
     }
 
     private fun hasTypeKeyword(norm: String): Boolean =
-        (EXAMEN_WORDS + TAREA_WORDS + CONGRESO_WORDS).any { it.containsMatchIn(norm) }
+        (EE_WORDS + PR_WORDS + TA_WORDS + CONGRESO_WORDS + CHARLA_WORDS + TALLER_WORDS)
+            .any { it.containsMatchIn(norm) }
 
     // ---------------------------------------------------------------- materia
 
