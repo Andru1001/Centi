@@ -1,4 +1,4 @@
-# Agenda U — app Android de tareas y eventos universitarios
+# Centi — app Android de tareas y eventos universitarios
 
 ## Flujo de trabajo con modelos
 - Conversación principal (Opus): coordina y decide.

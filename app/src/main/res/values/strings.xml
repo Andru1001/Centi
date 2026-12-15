@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Agenda U</string>
+    <string name="app_name">Centi</string>
 
     <string name="type_tarea">Tarea</string>
     <string name="type_examen">Examen</string>
@@ -26,7 +26,7 @@
     <string name="perm_allow_background">Permitir en segundo plano</string>
     <string name="perm_test_reminder">Probar recordatorio (1 min)</string>
     <string name="perm_test_scheduled">Recordatorio de prueba programado para dentro de 1 minuto</string>
-    <string name="perm_samsung_help">En Samsung: Ajustes › Aplicaciones › Agenda U › Batería › Sin restricciones, y comprueba que no esté en \'Aplicaciones en suspensión\'.</string>
+    <string name="perm_samsung_help">En Samsung: Ajustes › Aplicaciones › Centi › Batería › Sin restricciones, y comprueba que no esté en \'Aplicaciones en suspensión\'.</string>
 
     <string name="nav_upcoming">Próximos</string>
     <string name="nav_calendar">Calendario</string>

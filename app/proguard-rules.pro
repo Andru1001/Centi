@@ -1,0 +1,1 @@
+-keep enum io.github.andru1001.centi.data.EventType { *; }

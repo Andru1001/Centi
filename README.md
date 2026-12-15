@@ -1,2 +1,3 @@
-# agenda-u
-solo subes tus cosas para no olvidarlas
+# Centi
+
+Tus 100 tareas, una por una. App Android de tareas, exámenes y congresos universitarios con recordatorios locales.

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "agenda-u"
+rootProject.name = "centi"
 include(":app")

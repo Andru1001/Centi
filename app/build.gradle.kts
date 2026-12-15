@@ -7,16 +7,25 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Firma release: solo si el entorno (CI) aporta el keystore. Nunca se guarda en el repo.
+val ksPath: String? = providers.environmentVariable("CENTI_KEYSTORE_PATH").orNull
+val ksPass: String? = providers.environmentVariable("CENTI_KEYSTORE_PASSWORD").orNull
+val hasReleaseKeystore: Boolean = !ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() && File(ksPath.orEmpty()).exists()
+
 android {
-    namespace = "com.agendau"
+    namespace = "io.github.andru1001.centi"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.agendau"
+        applicationId = "io.github.andru1001.centi"
         minSdk = 26
         targetSdk = 36
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0.$versionCode"
+        versionName = "2.0.$versionCode"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -26,11 +35,27 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = File(ksPath.orEmpty())
+                storePassword = ksPass
+                keyAlias = "centi"
+                keyPassword = ksPass
+                storeType = "pkcs12"
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else null
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
 
@@ -48,6 +73,11 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+tasks.register("printVersionName") {
+    val v = android.defaultConfig.versionName
+    doLast { println(v) }
 }
 
 ksp {
@@ -69,5 +99,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.mlkit.text.recognition)
     testImplementation(libs.junit)
 }
