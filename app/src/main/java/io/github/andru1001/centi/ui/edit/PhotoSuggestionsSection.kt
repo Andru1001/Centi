@@ -90,5 +90,3 @@ fun PhotoSuggestionsSection(
         }
     }
 }
-
-private fun Modifier.padding(start = 8.dp): Modifier = this.then(Modifier.padding(start = 8.dp))
