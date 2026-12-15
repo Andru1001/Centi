@@ -226,12 +226,16 @@ class ImportSyllabusViewModel(
     }
 
     /** Crea (o actualiza) el curso y todas las tareas marcadas en una sola transacción. */
-    fun create(onDone: (Int) -> Unit) {
+    /** [onDone] recibe cuántas tareas se crearon y si el PDF quedó adjunto al curso. */
+    fun create(onDone: (Int, Boolean) -> Unit) {
         val st = _ui.value
         if (!st.canCreate) return
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val rows = st.rows.filter { it.include && it.date != null }
+            // El permiso del URI sigue vigente aquí; si falla se importan las tareas igual.
+            val stored = uri?.let { container.attachmentStore.copy(it, "application/pdf").getOrNull() }
+            var savedCourseId = 0L
             container.database.withTransaction {
                 val courseId = if (st.existingCourseId != null) {
                     val old = container.courseRepository.getCourse(st.existingCourseId)
@@ -259,6 +263,7 @@ class ImportSyllabusViewModel(
                         ),
                     )
                 }
+                savedCourseId = courseId
                 container.repository.insertAll(
                     rows.map { r ->
                         Event(
@@ -280,7 +285,16 @@ class ImportSyllabusViewModel(
                     },
                 )
             }
-            onDone(rows.size)
+            var pdfSaved = false
+            if (stored != null) {
+                try {
+                    container.courseRepository.setSyllabus(savedCourseId, stored)
+                    pdfSaved = true
+                } catch (e: Exception) {
+                    container.attachmentStore.delete(listOf(stored.fileName))
+                }
+            }
+            onDone(rows.size, pdfSaved)
         }
     }
 

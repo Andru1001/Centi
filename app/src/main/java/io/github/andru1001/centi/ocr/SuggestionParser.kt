@@ -46,7 +46,9 @@ object SuggestionParser {
             .distinct()
             .take(MAX)
 
-        val result = Suggestions(titles, types, subjects, dates, minutes, weeks, values)
+        val subtasks = findSubtasks(cleaned, norms)
+
+        val result = Suggestions(titles, types, subjects, dates, minutes, weeks, values, subtasks)
         return if (result.isEmpty) Suggestions.EMPTY else result
     }
 
@@ -463,5 +465,68 @@ object SuggestionParser {
             .map { (l, _, _) -> if (isShouting(l.text)) sentenceCase(l.text) else l.text }
         // Título principal, luego entregables, luego el resto.
         return (ranked.take(1) + deliverables + ranked.drop(1)).distinct().take(MAX)
+    }
+
+    // ---------------------------------------------------------------- subtareas
+
+    private const val MAX_SUBTASKS = 8
+    private val POINTS_TRAILER = Regex("^[)\\s.,;]*$")
+    private val NOT_STEP_TITLE = Regex("^(?:total|nota|puntaje|puntos)\\b")
+
+    /**
+     * Líneas "Póster 8 p." seguidas bajo un entregable (o al menos dos seguidas) se proponen como pasos.
+     * Una línea que no es de puntos cierra la racha y, si parece un título, pasa a ser el entregable padre.
+     */
+    internal fun findSubtasks(lines: List<OcrLine>, norms: List<String>): List<SubtaskSuggestion> {
+        val out = ArrayList<SubtaskSuggestion>()
+        var parent: String? = null
+        var run = ArrayList<SubtaskSuggestion>()
+
+        fun close() {
+            if (run.isNotEmpty() && (parent != null || run.size >= 2)) out += run
+            run = ArrayList()
+        }
+
+        for (i in lines.indices) {
+            val raw = lines[i].text
+            val bullet = BULLET.find(raw)
+            val body = if (bullet != null) raw.substring(bullet.range.last + 1).trim() else raw
+            val bodyNorm = if (bullet != null) norms[i].substring(bullet.range.last + 1).trim() else norms[i]
+
+            val m = VALUE_POINTS.findAll(bodyNorm).lastOrNull()
+            if (m != null && POINTS_TRAILER.matches(bodyNorm.substring(m.range.last + 1))) {
+                val title = stripMatches(body, bodyNorm, listOf(VALUE_POINTS))
+                val tn = normalize(title)
+                if (letters(title) >= 3 && title.length <= 40 && !NOT_STEP_TITLE.containsMatchIn(tn)) {
+                    val points = m.groupValues[1].replace(',', '.').toDoubleOrNull()
+                    run += SubtaskSuggestion(title, points, parent)
+                } else {
+                    close()
+                    parent = null
+                }
+                continue
+            }
+
+            close()
+            val marked = bullet != null && (
+                WEEK.containsMatchIn(bodyNorm) || VALUE_PERCENT.containsMatchIn(bodyNorm) ||
+                    DATE_NUMERIC.containsMatchIn(bodyNorm) || DATE_TEXT_MONTH.containsMatchIn(bodyNorm) ||
+                    DEADLINE_WORDS.containsMatchIn(bodyNorm)
+                )
+            val candidate = if (marked) stripMatches(body, bodyNorm, DELIVERABLE_NOISE) else body.trim()
+            val cn = normalize(candidate)
+            parent = if (
+                candidate.length in 4..60 && letters(candidate) >= 3 &&
+                !NON_TITLE_START.containsMatchIn(cn) && !NUMBERED_HEADING.containsMatchIn(cn)
+            ) {
+                if (isShouting(candidate)) sentenceCase(candidate) else candidate
+            } else {
+                null
+            }
+        }
+        close()
+
+        val seen = HashSet<String>()
+        return out.filter { seen.add(normalize(it.title)) }.take(MAX_SUBTASKS)
     }
 }

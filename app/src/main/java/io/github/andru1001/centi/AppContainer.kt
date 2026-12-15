@@ -7,7 +7,9 @@ import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.EventDao
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.MIGRATION_1_2
+import io.github.andru1001.centi.data.MIGRATION_2_3
 import io.github.andru1001.centi.data.SeedCallback
+import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.reminders.NotificationHelper
 import io.github.andru1001.centi.reminders.ReminderScheduler
 import io.github.andru1001.centi.settings.AppSettings
@@ -24,7 +26,7 @@ class AppContainer(context: Context) {
 
     val database: AppDatabase =
         Room.databaseBuilder(appContext, AppDatabase::class.java, "centi.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(SeedCallback)
             .build()
     val eventDao: EventDao = database.eventDao()
@@ -33,8 +35,19 @@ class AppContainer(context: Context) {
 
     val notificationHelper = NotificationHelper(appContext)
     val reminderScheduler = ReminderScheduler(appContext, notificationHelper) { settings.weightedReminders.value }
-    val repository = EventRepository(eventDao, reminderScheduler)
-    val courseRepository = CourseRepository(database, database.courseDao(), database.cycleDao(), eventDao)
+    val attachmentStore = AttachmentStore(appContext)
+    val repository = EventRepository(
+        database, eventDao, database.subtaskDao(), database.attachmentDao(), attachmentStore, reminderScheduler,
+    )
+    val courseRepository = CourseRepository(
+        database, database.courseDao(), database.cycleDao(), eventDao,
+        database.classSessionDao(), database.attachmentDao(), attachmentStore,
+    )
+
+    /** Limpia archivos huérfanos de cierres inesperados. */
+    suspend fun sweepAttachments() {
+        attachmentStore.sweep(database.attachmentDao().getAllFileNames().toSet())
+    }
 
     /** Cambia el ajuste y reprograma los avisos con las nuevas reglas. */
     fun setWeightedReminders(value: Boolean) {

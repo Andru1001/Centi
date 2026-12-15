@@ -24,6 +24,9 @@ interface EventDao {
     @Query("SELECT * FROM events WHERE courseId = :courseId")
     suspend fun getByCourse(courseId: Long): List<Event>
 
+    @Query("SELECT * FROM events WHERE courseId = :courseId AND status = 'PENDING' AND dateEstimated = 1 AND week IS NOT NULL")
+    suspend fun getEstimatedPending(courseId: Long): List<Event>
+
     @Insert
     suspend fun insert(event: Event): Long
 

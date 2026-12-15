@@ -12,27 +12,6 @@ import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
 
-/** Adaptador de sqlite-jdbc al contrato [MigrationDb]. */
-private class JdbcDb(val conn: Connection) : MigrationDb {
-    override fun execSQL(sql: String, args: Array<Any?>) {
-        conn.prepareStatement(sql).use { st ->
-            args.forEachIndexed { i, v -> st.setObject(i + 1, v) }
-            st.execute()
-        }
-    }
-
-    override fun query(sql: String, args: Array<Any?>): List<List<Any?>> =
-        conn.prepareStatement(sql).use { st ->
-            args.forEachIndexed { i, v -> st.setObject(i + 1, v) }
-            st.executeQuery().use { rs ->
-                val n = rs.metaData.columnCount
-                val out = mutableListOf<List<Any?>>()
-                while (rs.next()) out += (1..n).map { rs.getObject(it) }
-                out
-            }
-        }
-}
-
 class Migration1To2Test {
     private val v1Schema = listOf(
         "CREATE TABLE IF NOT EXISTS `events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `type` TEXT NOT NULL, `subject` TEXT NOT NULL, `dueDateEpochDay` INTEGER NOT NULL, `dueMinuteOfDay` INTEGER NOT NULL, `notes` TEXT NOT NULL, `valueKind` TEXT NOT NULL, `value` REAL, `valueOf` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",

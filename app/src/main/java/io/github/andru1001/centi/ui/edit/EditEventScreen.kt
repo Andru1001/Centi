@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MenuAnchorType
@@ -74,6 +76,8 @@ import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.EventStatus
+import io.github.andru1001.centi.ui.components.AttachmentRow
+import io.github.andru1001.centi.ui.components.rememberCompleteTask
 import io.github.andru1001.centi.ui.grades.CourseEditDialog
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
@@ -104,6 +108,18 @@ fun EditEventScreen(
     }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onPdfPicked(uri)
+    }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.attach(uri)
+    }
+    val context = LocalContext.current
+    val completeTask = rememberCompleteTask()
+    val noAppMessage = stringResource(R.string.files_open_failed)
+    LaunchedEffect(state.fileError) {
+        state.fileError?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearFileError()
+        }
     }
     val suggestions = state.suggestions
     var showDatePicker by remember { mutableStateOf(false) }
@@ -143,7 +159,7 @@ fun EditEventScreen(
                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
                         }
                     }
-                    TextButton(onClick = { viewModel.save(onClose) }) {
+                    TextButton(onClick = { viewModel.save { onClose() } }) {
                         Text(stringResource(R.string.action_save))
                     }
                 },
@@ -424,6 +440,49 @@ fun EditEventScreen(
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            StepsSection(
+                steps = state.steps,
+                suggestions = suggestions.subtasks,
+                canComplete = state.status == EventStatus.PENDING,
+                onAdd = { viewModel.addStep(it) },
+                onToggle = viewModel::toggleStep,
+                onRename = viewModel::renameStep,
+                onMove = viewModel::moveStep,
+                onRemove = viewModel::removeStep,
+                onAddSuggested = viewModel::addSuggestedSteps,
+                onSaveAndComplete = {
+                    viewModel.save { saved ->
+                        completeTask(saved)
+                        onClose()
+                    }
+                },
+            )
+
+            Text(stringResource(R.string.files_title), style = MaterialTheme.typography.titleSmall)
+            state.files.forEach { f ->
+                AttachmentRow(
+                    displayName = f.stored.displayName,
+                    mimeType = f.stored.mimeType,
+                    sizeBytes = f.stored.sizeBytes,
+                    file = viewModel.fileOf(f.stored.fileName),
+                    onOpen = {
+                        try {
+                            context.startActivity(viewModel.openIntent(f))
+                        } catch (_: ActivityNotFoundException) {
+                            scope.launch { snackbarHostState.showSnackbar(noAppMessage) }
+                        }
+                    },
+                    onRemove = { viewModel.removeFile(f.key) },
+                )
+            }
+            OutlinedButton(
+                onClick = { pickFile.launch(arrayOf("application/pdf", "image/*")) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(painterResource(R.drawable.ic_attach_file), contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.files_attach), modifier = Modifier.padding(start = 8.dp))
+            }
 
             if (state.status == EventStatus.DONE) {
                 Row(

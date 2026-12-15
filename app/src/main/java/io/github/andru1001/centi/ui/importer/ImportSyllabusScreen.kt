@@ -104,7 +104,7 @@ class ImportActions(
 fun ImportSyllabusScreen(
     onClose: () -> Unit,
     onManual: () -> Unit,
-    onDone: (Int) -> Unit,
+    onDone: (Int, Boolean) -> Unit,
     viewModel: ImportSyllabusViewModel = viewModel(factory = ImportSyllabusViewModel.Factory),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()

@@ -1,6 +1,7 @@
 package io.github.andru1001.centi
 
 import android.app.Application
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class CentiApp : Application() {
@@ -13,5 +14,6 @@ class CentiApp : Application() {
         container.notificationHelper.createChannel()
         // Idempotente: cubre forzar detención o que el sistema mate la app.
         container.applicationScope.launch { container.repository.rescheduleAll() }
+        container.applicationScope.launch(Dispatchers.IO) { container.sweepAttachments() }
     }
 }

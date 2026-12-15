@@ -35,6 +35,12 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        Migration2To3.run(SupportDb(db))
+    }
+}
+
 /** Instalación nueva: precarga el ciclo 2026-2 (mismo SQL que la migración). */
 object SeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {

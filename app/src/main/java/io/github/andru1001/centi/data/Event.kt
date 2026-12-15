@@ -36,6 +36,8 @@ data class Event(
     @ColumnInfo(defaultValue = "''") val modality: String = "",
     /** N.º de la fila del sílabo, para detectar duplicados. */
     val syllabusNumber: Int? = null,
+    // --- columna añadida en la versión 3 de la base
+    @ColumnInfo(defaultValue = "'AUTO'") val dateRule: DateRule = DateRule.AUTO,
 ) {
     val dueDate: LocalDate get() = LocalDate.ofEpochDay(dueDateEpochDay)
     val isDone: Boolean get() = status == EventStatus.DONE

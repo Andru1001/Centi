@@ -136,6 +136,7 @@ fun AllTasksScreen(
                         event = event,
                         course = event.courseId?.let { courses[it] },
                         today = today,
+                        steps = ui.subtaskProgress[event.id],
                         onClick = { onEditEvent(event.id) },
                         onLongClick = {
                             if (!event.isDone) {

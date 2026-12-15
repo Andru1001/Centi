@@ -173,6 +173,8 @@ fun DeckScreen(
                     type = it.type,
                     due = it.dueDate,
                     weightPercent = if (it.valueKind == ValueKind.PERCENT) it.value else null,
+                    stepsTotal = ui.subtaskProgress[it.id]?.total ?: 0,
+                    stepsDone = ui.subtaskProgress[it.id]?.done ?: 0,
                 )
             },
             justCompletedCount = celebration?.doneAfter,
@@ -348,6 +350,7 @@ fun DeckScreen(
                                     course = course,
                                     today = ui.today,
                                     cycle = cycle,
+                                    steps = ui.subtaskProgress[event.id],
                                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = faceAlpha() },
                                 )
                             }

@@ -14,6 +14,7 @@ import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
+import io.github.andru1001.centi.data.SubtaskCount
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,8 @@ data class TasksUi(
     val today: LocalDate = LocalDate.now(),
     val now: LocalDateTime = LocalDateTime.now(),
     val risks: List<CourseRisk> = emptyList(),
+    /** Progreso de pasos por tarea (solo las que tienen pasos). */
+    val subtaskProgress: Map<Long, SubtaskCount> = emptyMap(),
 )
 
 /** Cursos del ciclo con nota pendiente y `13 < necesita <= 20`. */
@@ -63,7 +66,8 @@ class TasksViewModel(
         courseRepository.observeAllCourses(),
         courseRepository.observeCurrentCycle(),
         clock,
-    ) { events, courses, cycle, now ->
+        repository.observeSubtaskCounts(),
+    ) { events, courses, cycle, now, counts ->
         val byId = courses.associateBy { it.id }
         TasksUi(
             pending = events.filter { !it.isDone },
@@ -74,6 +78,7 @@ class TasksViewModel(
             today = now.toLocalDate(),
             now = now,
             risks = computeRisks(courses, events, cycle),
+            subtaskProgress = counts.associateBy { it.eventId },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUi())
 

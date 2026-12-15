@@ -1,5 +1,6 @@
 package io.github.andru1001.centi.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -16,4 +17,6 @@ data class Course(
     /** 0..7, índice de la paleta de cursos. */
     val colorIndex: Int,
     val createdAt: Long,
+    /** Alias del horario ("TEC. DE MATERIALES") para emparejar al reimportar. */
+    @ColumnInfo(defaultValue = "''") val scheduleName: String = "",
 )

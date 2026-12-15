@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -21,10 +22,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.andru1001.centi.CentiApp
+import io.github.andru1001.centi.data.Subtask
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.R
@@ -47,6 +54,10 @@ fun TaskActionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    // Los pasos se marcan al instante, sin pasar por Editar.
+    val repository = (LocalContext.current.applicationContext as CentiApp).container.repository
+    val steps by repository.observeSubtasks(event.id).collectAsStateWithLifecycle(emptyList<Subtask>())
+    val allStepsDone = steps.isNotEmpty() && steps.all { it.done }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -82,6 +93,34 @@ fun TaskActionsSheet(
                 color = if (event.dueDate.isBefore(today)) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.primary,
             )
+            if (steps.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.steps_title) + " · " +
+                        stringResource(R.string.steps_progress, steps.count { it.done }, steps.size),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                steps.forEach { step ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = step.done,
+                            onCheckedChange = { scope.launch { repository.setSubtaskDone(step.id, it) } },
+                        )
+                        Text(
+                            step.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textDecoration = if (step.done) TextDecoration.LineThrough else null,
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+            if (allStepsDone) {
+                Text(
+                    stringResource(R.string.steps_all_done),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Button(
                 onClick = {
                     scope.launch {

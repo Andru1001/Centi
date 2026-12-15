@@ -1,5 +1,7 @@
 package io.github.andru1001.centi.data
 
+import androidx.room.withTransaction
+import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -8,7 +10,11 @@ import java.time.LocalDate
 
 /** Único punto de escritura: guarda y programa/cancela recordatorios. */
 class EventRepository(
+    private val db: AppDatabase,
     private val dao: EventDao,
+    private val subtaskDao: SubtaskDao,
+    private val attachmentDao: AttachmentDao,
+    private val store: AttachmentStore,
     private val scheduler: ReminderScheduler,
 ) {
     // Serializa completar/deshacer para que "Deshacer" nunca se adelante a la marca.
@@ -34,10 +40,77 @@ class EventRepository(
         return id
     }
 
-    /** Borrado real: solo desde Editar. */
+    /** Guarda la tarea con sus pasos y archivos en una sola transacción. */
+    suspend fun saveWithExtras(
+        event: Event,
+        steps: List<SubtaskDraft>,
+        files: AttachmentChanges,
+    ): Long {
+        var removedNames: List<String> = emptyList()
+        val id = db.withTransaction {
+            val id = if (event.id == 0L) {
+                dao.insert(event)
+            } else {
+                dao.update(event)
+                event.id
+            }
+            val existing = subtaskDao.getByEvent(id)
+            val keep = steps.mapNotNull { it.id }.toSet()
+            val gone = existing.filter { it.id !in keep }
+            if (gone.isNotEmpty()) subtaskDao.delete(gone)
+            val now = System.currentTimeMillis()
+            steps.forEachIndexed { index, step ->
+                val old = step.id?.let { sid -> existing.firstOrNull { it.id == sid } }
+                if (old != null) {
+                    subtaskDao.update(
+                        old.copy(title = step.title, done = step.done, position = index, points = step.points),
+                    )
+                } else {
+                    subtaskDao.insert(
+                        Subtask(
+                            eventId = id, title = step.title, done = step.done,
+                            position = index, points = step.points, createdAt = now,
+                        ),
+                    )
+                }
+            }
+            val removed = attachmentDao.getByEvent(id).filter { it.id in files.removedIds }
+            removed.forEach { attachmentDao.deleteById(it.id) }
+            removedNames = removed.map { it.fileName }
+            files.added.forEach { f ->
+                attachmentDao.insert(
+                    Attachment(
+                        eventId = id, courseId = null, kind = AttachmentKind.FILE,
+                        displayName = f.displayName, mimeType = f.mimeType, fileName = f.fileName,
+                        sizeBytes = f.sizeBytes, createdAt = now,
+                    ),
+                )
+            }
+            id
+        }
+        scheduler.schedule(event.copy(id = id))
+        store.delete(removedNames)
+        return id
+    }
+
+    fun observeSubtaskCounts(): Flow<List<SubtaskCount>> = subtaskDao.observeCounts()
+    fun observeSubtasks(eventId: Long): Flow<List<Subtask>> = subtaskDao.observeByEvent(eventId)
+    suspend fun getSubtasks(eventId: Long): List<Subtask> = subtaskDao.getByEvent(eventId)
+    suspend fun setSubtaskDone(id: Long, done: Boolean) = subtaskDao.setDone(id, done)
+    fun observeAttachments(eventId: Long): Flow<List<Attachment>> = attachmentDao.observeByEvent(eventId)
+    suspend fun getAttachments(eventId: Long): List<Attachment> = attachmentDao.getByEvent(eventId)
+
+    /** Borrado real: solo desde Editar. Los archivos se borran después de la transacción. */
     suspend fun delete(event: Event) {
         scheduler.cancel(event.id)
-        dao.delete(event)
+        val names = db.withTransaction {
+            val n = attachmentDao.getByEvent(event.id).map { it.fileName }
+            subtaskDao.deleteByEvent(event.id)
+            attachmentDao.deleteByEvent(event.id)
+            dao.delete(event)
+            n
+        }
+        store.delete(names)
     }
 
     /** Completar = HECHA con fecha; ya no se borra. */

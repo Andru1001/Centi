@@ -13,6 +13,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
 import io.github.andru1001.centi.academic.GradeInput
+import io.github.andru1001.centi.data.AttachmentChanges
+import io.github.andru1001.centi.data.AttachmentDraft
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.CourseRepository
@@ -22,7 +24,11 @@ import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.SubtaskDraft
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.files.AttachmentStore
+import io.github.andru1001.centi.files.StoredFile
+import io.github.andru1001.centi.ocr.SubtaskSuggestion
 import io.github.andru1001.centi.util.ValueFormats
 import io.github.andru1001.centi.ocr.ImageLoader
 import io.github.andru1001.centi.ocr.OcrLine
@@ -71,6 +77,10 @@ data class EditUiState(
     val titleError: Boolean = false,
     val photo: PhotoUi = PhotoUi(),
     val suggestions: Suggestions = Suggestions.EMPTY,
+    val steps: List<SubtaskDraft> = emptyList(),
+    val files: List<AttachmentDraft> = emptyList(),
+    val removedFileIds: List<Long> = emptyList(),
+    val fileError: String? = null,
 )
 
 class EditEventViewModel(
@@ -78,6 +88,7 @@ class EditEventViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val appContext: Context,
     private val courseRepository: CourseRepository,
+    private val store: AttachmentStore,
 ) : ViewModel() {
 
     val currentCycle: StateFlow<Cycle?> = courseRepository.observeCurrentCycle()
@@ -124,6 +135,16 @@ class EditEventViewModel(
                         valueText = e.value?.let { ValueFormats.number(it) }.orEmpty(),
                         valueOf = e.valueOf,
                         createdAt = e.createdAt,
+                        steps = repository.getSubtasks(e.id).map {
+                            SubtaskDraft(it.id, it.id, it.title, it.done, it.points)
+                        },
+                        files = repository.getAttachments(e.id).map {
+                            AttachmentDraft(
+                                it.id, it.id,
+                                StoredFile(it.fileName, it.displayName, it.mimeType, it.sizeBytes),
+                                isNew = false,
+                            )
+                        },
                     )
                 }
             }
@@ -178,6 +199,87 @@ class EditEventViewModel(
     fun applyValue(v: ValueSuggestion) = _state.update {
         it.copy(valueKind = v.kind, valueText = ValueFormats.number(v.value), valueOf = v.of)
     }
+
+    // ------------------------------------------------------------ pasos
+
+    private var nextKey = -1L
+    private var saved = false
+
+    fun addStep(title: String, points: Double? = null) {
+        val t = title.trim()
+        if (t.isEmpty()) return
+        _state.update { it.copy(steps = it.steps + SubtaskDraft(nextKey--, null, t, false, points)) }
+    }
+
+    fun toggleStep(key: Long) = updateStep(key) { it.copy(done = !it.done) }
+
+    fun renameStep(key: Long, title: String) {
+        val t = title.trim()
+        if (t.isNotEmpty()) updateStep(key) { it.copy(title = t) }
+    }
+
+    private fun updateStep(key: Long, f: (SubtaskDraft) -> SubtaskDraft) =
+        _state.update { st -> st.copy(steps = st.steps.map { if (it.key == key) f(it) else it }) }
+
+    fun moveStep(key: Long, delta: Int) = _state.update { st ->
+        val list = st.steps.toMutableList()
+        val from = list.indexOfFirst { it.key == key }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return@update st
+        val item = list.removeAt(from)
+        list.add(to, item)
+        st.copy(steps = list)
+    }
+
+    fun removeStep(key: Long) = _state.update { st -> st.copy(steps = st.steps.filter { it.key != key }) }
+
+    fun addSuggestedSteps(list: List<SubtaskSuggestion>) {
+        _state.update { st ->
+            val have = st.steps.map { CourseNames.key(it.title) }.toMutableSet()
+            val added = list.filter { have.add(CourseNames.key(it.title)) }
+                .map { SubtaskDraft(nextKey--, null, it.title, false, it.points) }
+            st.copy(steps = st.steps + added)
+        }
+    }
+
+    // ------------------------------------------------------------ archivos
+
+    /** Copia el archivo elegido a la app en el momento (el permiso del URI dura poco). */
+    fun attach(uri: Uri) {
+        viewModelScope.launch {
+            store.copy(uri).onSuccess { stored ->
+                _state.update {
+                    it.copy(files = it.files + AttachmentDraft(nextKey--, null, stored, isNew = true), fileError = null)
+                }
+            }.onFailure { e ->
+                _state.update { it.copy(fileError = e.message ?: "No pude adjuntar el archivo") }
+            }
+        }
+    }
+
+    fun fileOf(fileName: String): File = store.file(fileName)
+
+    fun clearFileError() = _state.update { it.copy(fileError = null) }
+
+    fun removeFile(key: Long) {
+        val draft = _state.value.files.firstOrNull { it.key == key } ?: return
+        if (draft.isNew) store.delete(listOf(draft.stored.fileName))
+        _state.update { st ->
+            st.copy(
+                files = st.files.filter { it.key != key },
+                removedFileIds = if (draft.id != null) st.removedFileIds + draft.id else st.removedFileIds,
+            )
+        }
+    }
+
+    fun openIntent(draft: AttachmentDraft) = store.openIntent(
+        io.github.andru1001.centi.data.Attachment(
+            id = draft.id ?: 0, eventId = null, courseId = null,
+            kind = io.github.andru1001.centi.data.AttachmentKind.FILE,
+            displayName = draft.stored.displayName, mimeType = draft.stored.mimeType,
+            fileName = draft.stored.fileName, sizeBytes = draft.stored.sizeBytes, createdAt = 0,
+        ),
+    )
 
     // ------------------------------------------------------------ foto / PDF
 
@@ -241,6 +343,8 @@ class EditEventViewModel(
 
     override fun onCleared() {
         recognizer.close()
+        // Sin guardar: los archivos copiados en esta sesión no sirven.
+        if (!saved) store.delete(_state.value.files.filter { it.isNew }.map { it.stored.fileName })
         File(appContext.cacheDir, PHOTOS_DIR).deleteRecursively()
     }
 
@@ -285,7 +389,7 @@ class EditEventViewModel(
         }
     }
 
-    fun save(onDone: () -> Unit) {
+    fun save(onDone: (Event) -> Unit) {
         val current = _state.value
         if (current.title.isBlank()) {
             _state.update { it.copy(titleError = true) }
@@ -313,8 +417,17 @@ class EditEventViewModel(
                     ),
                 )
             }
-            repository.save(current.toEvent(courseId))
-            onDone()
+            val event = current.toEvent(courseId)
+            val id = repository.saveWithExtras(
+                event,
+                current.steps,
+                AttachmentChanges(
+                    added = current.files.filter { it.isNew }.map { it.stored },
+                    removedIds = current.removedFileIds,
+                ),
+            )
+            saved = true
+            onDone(event.copy(id = id))
         }
     }
 
@@ -349,6 +462,7 @@ class EditEventViewModel(
                     createSavedStateHandle(),
                     this[APPLICATION_KEY] as CentiApp,
                     container.courseRepository,
+                    container.attachmentStore,
                 )
             }
         }

@@ -116,4 +116,32 @@
     <string name="date_estimated">Fecha estimada (sílabo)</string>
     <string name="done_on">Hecha el %1$s</string>
     <string name="mark_pending">Marcar como pendiente</string>
+
+    <!-- Pasos (subtareas) -->
+    <string name="steps_title">Pasos</string>
+    <string name="steps_progress">%1$d/%2$d</string>
+    <string name="steps_progress_chip">✓ %1$d/%2$d pasos</string>
+    <string name="steps_hint">Los pasos no cuentan para la nota</string>
+    <string name="steps_add">Añadir paso</string>
+    <string name="steps_add_button">Añadir</string>
+    <string name="steps_move_up">Subir</string>
+    <string name="steps_move_down">Bajar</string>
+    <string name="steps_more">Más opciones del paso</string>
+    <string name="steps_rename_title">Renombrar paso</string>
+    <string name="steps_all_done">¡Todos los pasos listos! ¿La marcamos como hecha?</string>
+    <string name="steps_save_and_complete">Guardar y marcar como hecha</string>
+    <string name="steps_suggest_all">Añadir todos (%1$d)</string>
+    <string name="steps_suggest_chip">+ %1$s</string>
+    <string name="steps_suggest_chip_points">+ %1$s · %2$s p.</string>
+    <string name="steps_points">%1$s p.</string>
+
+    <!-- Archivos adjuntos -->
+    <string name="files_title">Archivos</string>
+    <string name="files_attach">Adjuntar PDF o imagen</string>
+    <string name="files_remove">Quitar</string>
+    <string name="files_open_failed">No hay una app para abrir este archivo</string>
+    <string name="files_attach_syllabus">Adjuntar el PDF del sílabo</string>
+    <string name="syllabus_title">Sílabo</string>
+    <string name="syllabus_remove">Quitar sílabo</string>
+    <string name="tasks_created_no_pdf">%1$s · no pude guardar el PDF</string>
 </resources>

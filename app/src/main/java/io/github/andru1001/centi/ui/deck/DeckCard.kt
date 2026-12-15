@@ -30,17 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.andru1001.centi.R
 import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.SubtaskCount
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.ui.components.accentFor
 import io.github.andru1001.centi.ui.components.corner
@@ -69,6 +72,7 @@ fun DeckCardFace(
     today: LocalDate,
     cycle: Cycle?,
     modifier: Modifier = Modifier,
+    steps: SubtaskCount? = null,
 ) {
     val centi = LocalCentiColors.current
     val accent = accentFor(event, course)
@@ -160,6 +164,17 @@ fun DeckCardFace(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    if (steps != null && steps.total > 0) {
+                        Text(
+                            text = stringResource(R.string.steps_progress_chip, steps.done, steps.total),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (steps.done == steps.total) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .border(1.dp, if (steps.done == steps.total) accent else MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }

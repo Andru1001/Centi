@@ -73,6 +73,26 @@ object CentiSpeech {
             )
         }
 
+        // 2. Todos los pasos de una tarea listos.
+        pending.firstOrNull { it.stepsTotal > 0 && it.stepsDone == it.stepsTotal }?.let { t ->
+            val q = "«${t.title}»"
+            out.add(
+                CentiMessage(
+                    "STEPS_DONE",
+                    pick(
+                        listOf(
+                            "Ya hiciste todos los pasos de $q. ¿La marco como hecha?",
+                            "Todos los pasos de $q listos. Tócame y la marcamos como hecha.",
+                        ),
+                        today, "STEPS_DONE",
+                    ),
+                    t.title,
+                    eventId = t.id,
+                    action = BubbleAction.OPEN_SHEET,
+                ),
+            )
+        }
+
         // 3. Vencida más antigua.
         pending.firstOrNull { it.due.isBefore(today) }?.let { t ->
             val days = ChronoUnit.DAYS.between(t.due, today)

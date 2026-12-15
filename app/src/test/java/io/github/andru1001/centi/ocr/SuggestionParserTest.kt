@@ -224,4 +224,42 @@ class SuggestionParserTest {
         assertTrue(s.titles.none { it.contains("odo", ignoreCase = true) || it.contains("Evaluaci") })
         assertEquals(emptyList<LocalDate>(), s.dates)
     }
+
+    // ------------------------------------------------------------------ subtareas
+
+    @Test fun subtasks_fromRubric() {
+        assertEquals(
+            listOf(
+                SubtaskSuggestion("Póster", 8.0, "Entrega final"),
+                SubtaskSuggestion("Exposición", 12.0, "Entrega final"),
+            ),
+            parse(rubric).subtasks,
+        )
+    }
+
+    @Test fun subtasks_withoutBullet() {
+        val text = rubric.replace("o Póster", "Póster").replace("o Exposición", "Exposición")
+        assertEquals(
+            listOf(
+                SubtaskSuggestion("Póster", 8.0, "Entrega final"),
+                SubtaskSuggestion("Exposición", 12.0, "Entrega final"),
+            ),
+            parse(text).subtasks,
+        )
+    }
+
+    @Test fun subtasks_totalExcluded() {
+        val s = parse(rubric + "\nTotal 20 p.")
+        assertEquals(listOf("Póster", "Exposición"), s.subtasks.map { it.title })
+    }
+
+    @Test fun subtasks_noParentNeedsTwo() {
+        val two = parse("Informe 2,5 puntos\nVideo 3 p.").subtasks
+        assertEquals(
+            listOf(SubtaskSuggestion("Informe", 2.5, null), SubtaskSuggestion("Video", 3.0, null)),
+            two,
+        )
+        assertEquals(emptyList<SubtaskSuggestion>(), parse("Póster 8 p.").subtasks)
+    }
 }
+

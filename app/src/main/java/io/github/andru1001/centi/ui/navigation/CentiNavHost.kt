@@ -224,11 +224,14 @@ fun CentiNavHost(
                         navController.popBackStack()
                         navController.navigate(Routes.edit())
                     },
-                    onDone = { count ->
+                    onDone = { count, pdfSaved ->
                         navController.popBackStack()
                         scope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(if (count == 1) "1 tarea creada" else "$count tareas creadas")
+                            val created = if (count == 1) "1 tarea creada" else "$count tareas creadas"
+                            snackbarHostState.showSnackbar(
+                                if (pdfSaved) created else context.getString(R.string.tasks_created_no_pdf, created),
+                            )
                         }
                     },
                 )

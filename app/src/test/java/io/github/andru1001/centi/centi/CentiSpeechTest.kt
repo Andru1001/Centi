@@ -41,6 +41,22 @@ class CentiSpeechTest {
     }
 
     @Test
+    fun stepsDoneBeforeOverdue() {
+        val steps = SpeechTask(
+            id = 7, title = "Informe 3", courseShort = "TECNO", type = EventType.TA,
+            due = LocalDate.of(2026, 10, 20), weightPercent = null, stepsTotal = 3, stepsDone = 3,
+        )
+        val m = CentiSpeech.messages(ctx(listOf(task("Informe 1", LocalDate.of(2026, 10, 4)), steps)))
+        assertEquals("STEPS_DONE", m[0].key)
+        assertEquals(BubbleAction.OPEN_SHEET, m[0].action)
+        assertEquals(7L, m[0].eventId)
+        assertTrue(m[0].text, m[0].text.contains("Informe 3"))
+        assertEquals("OVERDUE", m[1].key)
+        val partial = steps.copy(stepsDone = 2)
+        assertFalse(CentiSpeech.messages(ctx(listOf(partial))).any { it.key == "STEPS_DONE" })
+    }
+
+    @Test
     fun done() {
         val d = CentiSpeech.messages(ctx(done = 35))
         assertEquals("DONE", d[0].key)

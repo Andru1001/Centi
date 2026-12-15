@@ -2,6 +2,9 @@
 
 package io.github.andru1001.centi.ui.grades
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +39,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,10 +49,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,11 +74,13 @@ import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.ui.components.AttachmentRow
 import io.github.andru1001.centi.ui.components.TypeChip
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import io.github.andru1001.centi.util.ValueFormats
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Peso válido: número > 0 y ≤ 100 (coma o punto). */
@@ -94,6 +103,15 @@ fun CourseDetailScreen(
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val noAppMessage = stringResource(R.string.files_open_failed)
+    val pickSyllabus = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            viewModel.attachSyllabus(uri) { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+        }
+    }
 
     // Si el curso desaparece (borrado), volver.
     LaunchedEffect(ui.loaded, ui.course == null) {
@@ -105,6 +123,7 @@ fun CourseDetailScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(course.shortName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -131,6 +150,35 @@ fun CourseDetailScreen(
         ) {
             item {
                 Summary(ui, accent)
+            }
+            item {
+                Text(
+                    stringResource(R.string.syllabus_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                val syllabus = ui.syllabus
+                if (syllabus != null) {
+                    AttachmentRow(
+                        displayName = syllabus.displayName,
+                        mimeType = syllabus.mimeType,
+                        sizeBytes = syllabus.sizeBytes,
+                        file = viewModel.fileOf(syllabus),
+                        onOpen = {
+                            try {
+                                context.startActivity(viewModel.openIntent(syllabus))
+                            } catch (_: ActivityNotFoundException) {
+                                scope.launch { snackbarHostState.showSnackbar(noAppMessage) }
+                            }
+                        },
+                        onRemove = { viewModel.removeSyllabus(syllabus) },
+                    )
+                } else {
+                    TextButton(onClick = { pickSyllabus.launch(arrayOf("application/pdf")) }) {
+                        Text(stringResource(R.string.files_attach_syllabus))
+                    }
+                }
             }
             item {
                 Text(

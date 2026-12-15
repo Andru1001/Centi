@@ -10,6 +10,9 @@ import io.github.andru1001.centi.academic.CourseGrades
 import io.github.andru1001.centi.academic.CourseLine
 import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.academic.GradeMessages
+import android.net.Uri
+import io.github.andru1001.centi.data.Attachment
+import io.github.andru1001.centi.data.AttachmentKind
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
@@ -18,6 +21,7 @@ import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.files.AttachmentStore
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -37,19 +41,23 @@ data class CourseDetailUi(
     val points: List<Event> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val usedColors: Set<Int> = emptySet(),
+    /** PDF del sílabo adjunto al curso, si hay. */
+    val syllabus: Attachment? = null,
 )
 
 class CourseDetailViewModel(
     private val courseId: Long,
     private val eventRepository: EventRepository,
     private val courseRepository: CourseRepository,
+    private val store: AttachmentStore,
 ) : ViewModel() {
 
     val ui: StateFlow<CourseDetailUi> = combine(
         courseRepository.observeAllCourses(),
         courseRepository.observeCycles(),
         eventRepository.observeAll(),
-    ) { courses, cycles, events ->
+        courseRepository.observeCourseAttachments(courseId),
+    ) { courses, cycles, events, attachments ->
         val course = courses.firstOrNull { it.id == courseId }
         if (course == null) {
             CourseDetailUi(loaded = true)
@@ -71,9 +79,27 @@ class CourseDetailViewModel(
                 today = LocalDate.now(),
                 usedColors = courses.filter { it.cycleId == course.cycleId && it.id != course.id }
                     .map { it.colorIndex }.toSet(),
+                syllabus = attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseDetailUi())
+
+    /** Adjunta (o reemplaza) el PDF del sílabo. */
+    fun attachSyllabus(uri: Uri, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            store.copy(uri, "application/pdf")
+                .onSuccess { courseRepository.setSyllabus(courseId, it) }
+                .onFailure { onError(it.message ?: "No pude adjuntar el archivo") }
+        }
+    }
+
+    fun removeSyllabus(a: Attachment) {
+        viewModelScope.launch { courseRepository.removeAttachment(a) }
+    }
+
+    fun openIntent(a: Attachment) = store.openIntent(a)
+
+    fun fileOf(a: Attachment) = store.file(a.fileName)
 
     fun saveCourse(course: Course) {
         viewModelScope.launch { courseRepository.saveCourse(course) }
@@ -135,7 +161,7 @@ class CourseDetailViewModel(
         fun factory(courseId: Long) = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CentiApp).container
-                CourseDetailViewModel(courseId, container.repository, container.courseRepository)
+                CourseDetailViewModel(courseId, container.repository, container.courseRepository, container.attachmentStore)
             }
         }
     }

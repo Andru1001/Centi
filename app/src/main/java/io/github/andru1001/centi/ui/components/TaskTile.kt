@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.SubtaskCount
 import io.github.andru1001.centi.util.DateFormats
 import io.github.andru1001.centi.util.valueLabel
 import java.time.LocalDate
@@ -46,6 +47,7 @@ fun TaskTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     asRow: Boolean = false,
+    steps: SubtaskCount? = null,
 ) {
     val accent = accentFor(event, course)
     val done = event.isDone
@@ -74,7 +76,9 @@ fun TaskTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val typeText = if (event.type.isAcademic) event.type.abbr else event.type.label
-                val kind = listOf(course?.shortName.orEmpty(), typeText).filter { it.isNotBlank() }.joinToString(" · ")
+                val progress = steps?.takeIf { it.total > 0 }?.let { "${it.done}/${it.total}" }.orEmpty()
+                val kind = listOf(course?.shortName.orEmpty(), typeText, progress)
+                    .filter { it.isNotBlank() }.joinToString(" · ")
                 if (kind.isNotEmpty()) {
                     Text(
                         text = kind,
