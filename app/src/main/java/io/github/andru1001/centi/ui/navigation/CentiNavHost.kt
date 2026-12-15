@@ -145,7 +145,10 @@ fun CentiNavHost(
                     },
                 ),
             ) {
-                EditEventScreen(onClose = { navController.popBackStack() })
+                EditEventScreen(
+                    onClose = { navController.popBackStack() },
+                    onOpenSettings = { navController.navigate(Routes.PERMISSIONS) },
+                )
             }
             composable(Routes.PERMISSIONS) {
                 PermissionsScreen(onBack = { navController.popBackStack() })

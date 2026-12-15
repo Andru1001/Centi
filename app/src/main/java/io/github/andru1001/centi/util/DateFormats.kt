@@ -26,6 +26,12 @@ object DateFormats {
     /** "16 dic" */
     fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${monthsShort[date.monthValue - 1]}"
 
+    private val weekdaysShort = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+
+    /** "mié 16 dic" */
+    fun chipDate(date: LocalDate): String =
+        "${weekdaysShort[date.dayOfWeek.value - 1]} ${shortDate(date)}"
+
     /** Cuenta relativa: "Hoy", "Mañana", "En 3 días", "Venció ayer", "Vencida hace 2 días". */
     fun relativeDue(date: LocalDate, today: LocalDate): String {
         val days = ChronoUnit.DAYS.between(today, date)

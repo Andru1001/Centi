@@ -21,6 +21,8 @@ class AppContainer(context: Context) {
         Room.databaseBuilder(appContext, AppDatabase::class.java, "centi.db").build()
     val eventDao: EventDao = database.eventDao()
 
+    val cycleSettings = io.github.andru1001.centi.settings.CycleSettings(appContext)
+
     val notificationHelper = NotificationHelper(appContext)
     val reminderScheduler = ReminderScheduler(appContext, notificationHelper)
     val repository = EventRepository(eventDao, reminderScheduler)

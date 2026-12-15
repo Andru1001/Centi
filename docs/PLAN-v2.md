@@ -277,3 +277,16 @@ jobs:
 **Bloque E (futuro) — recorrido con Centi:** flag `onboardingDone` en SharedPreferences; overlay `CoachMarks` en el NavHost con la mascota asomando por un lado y bocadillo; pasos anclados con `onGloballyPositioned` (FAB, carta superior, pestaña Todas, "Tomar foto"); relanzable desde Ajustes.
 
 **Riesgos:** conflicto arrastre/pulsación larga (orden de `pointerInput` + flag); R8 (`missing_rules.txt` o desactivar); cámara en MIUI (SavedStateHandle + longitud del archivo); `HapticFeedbackType.Confirm` (alternativa `LongPress`).
+
+## 10. Añadidos (petición del usuario)
+
+**Campo "Valor" (bloque B).** `Event` gana `valueKind: ValueKind` (NONE, PERCENT, POINTS), `value: Double?` y `valueOf: String` (sobre qué; puede ir vacío), sin migración (esquema v1 limpio). La edición tiene una sección "Valor" con selector (Ninguno / % de la nota / Puntos), campo numérico (coma o punto) y campo "De". Se muestra como "15 % · nota de EVC" o "8 pts · Examen parcial" en DeckCard, TaskTile y la hoja de acciones.
+
+**PDF además de fotos (bloque C).** Tercer botón "Elegir PDF" (`OpenDocument` con `application/pdf`). `PdfRenderer` renderiza las 3 primeras páginas a ~2000 px sobre fondo blanco; ML Kit lee cada una y se concatenan las líneas en orden. La miniatura es la página 1.
+
+**Parser ampliado (bloque C).**
+- Materia en mayúsculas se convierte a tipo frase ("Tecnología de los materiales").
+- Semanas: `\bsemana\s+(\d{1,2})\b` → `Suggestions.weeks` (máx. 3). Ajuste "Inicio del ciclo (lunes de la semana 1)" en SharedPreferences (pantalla Permisos renombrada a "Ajustes"). Con él, `weekToDate(cycleStart, week)` (viernes de esa semana) genera un chip "Sem. 7 · vie 2 oct"; sin él, un chip "Sem. 7 — configura el inicio del ciclo" abre Ajustes.
+- Valores: `Suggestions.values: List<ValueSuggestion(kind, value, of)>` (máx. 3): porcentajes ("5% de la nota de EVC" → PERCENT 5, of "nota de EVC") y puntos ("8 p.", "2,5 puntos").
+- Títulos: "periodo" y encabezados numerados de una palabra ("3. Evaluación") nunca son título. Las viñetas con semana/fecha/% se proponen como entregables sin la parte de fecha ("Avance (exposición corta)", "Entrega final"). Orden: título principal, entregables, resto.
+- Tipo: "entrega" antes de "final" evita que "Entrega final" puntúe como examen.

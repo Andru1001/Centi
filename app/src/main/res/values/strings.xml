@@ -15,7 +15,12 @@
     <string name="notif_test_title">Recordatorio de prueba</string>
     <string name="notif_test_text">Los recordatorios funcionan correctamente.</string>
 
-    <string name="permissions_title">Permisos</string>
+    <string name="permissions_title">Ajustes</string>
+    <string name="cycle_start_title">Inicio del ciclo (lunes de la semana 1)</string>
+    <string name="cycle_start_unset">Sin configurar</string>
+    <string name="cycle_start_help">Sirve para convertir \"Semana 7\" de un documento en una fecha.</string>
+    <string name="cycle_start_pick">Elegir fecha</string>
+    <string name="cycle_start_clear">Quitar</string>
     <string name="back">Volver</string>
     <string name="perm_notifications">Notificaciones</string>
     <string name="perm_exact_alarms">Alarmas exactas</string>
@@ -70,6 +75,16 @@
     <string name="delete_confirm_title">Borrar tarea</string>
     <string name="delete_confirm_text">Esta acción no se puede deshacer.</string>
 
+    <string name="photo_pick">Elegir foto</string>
+    <string name="photo_take">Tomar foto</string>
+    <string name="photo_pick_pdf">Elegir PDF</string>
+    <string name="photo_reading">Leyendo…</string>
+    <string name="photo_suggestions">%1$d sugerencias</string>
+    <string name="photo_no_text">No se encontró texto</string>
+    <string name="photo_error">No se pudo leer la imagen</string>
+    <string name="photo_remove">Quitar foto</string>
+    <string name="photo_no_camera">No hay aplicación de cámara disponible</string>
+    <string name="week_chip_setup">Sem. %1$d — configura el inicio del ciclo</string>
     <string name="warn_notifications">Las notificaciones están desactivadas; no recibirás recordatorios.</string>
     <string name="warn_exact_alarms">Sin permiso de alarmas exactas, los recordatorios pueden retrasarse.</string>
     <string name="warn_battery">Permite la app en segundo plano para que los recordatorios lleguen a tiempo.</string>
