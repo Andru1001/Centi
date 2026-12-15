@@ -39,6 +39,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.ui.all.AllTasksScreen
 import io.github.andru1001.centi.ui.calendar.CalendarScreen
@@ -46,16 +48,18 @@ import io.github.andru1001.centi.ui.edit.EditEventScreen
 import io.github.andru1001.centi.ui.components.LocalTaskCompletion
 import io.github.andru1001.centi.ui.components.TaskCompletionHost
 import io.github.andru1001.centi.ui.deck.DeckScreen
-import io.github.andru1001.centi.ui.settings.PermissionsScreen
+import io.github.andru1001.centi.ui.components.GradeDialog
+import io.github.andru1001.centi.ui.settings.SettingsScreen
+import io.github.andru1001.centi.ui.tasks.CompletionViewModel
 
 object Routes {
     const val DECK = "mazo"
     const val ALL = "todas"
     const val CALENDAR = "calendario"
-    const val EDIT = "editar?eventId={eventId}"
-    const val PERMISSIONS = "permisos"
+    const val EDIT = "editar?eventId={eventId}&pick={pick}"
+    const val SETTINGS = "ajustes"
 
-    fun edit(eventId: Long = -1L) = "editar?eventId=$eventId"
+    fun edit(eventId: Long = -1L, pick: String = "") = "editar?eventId=$eventId&pick=$pick"
 }
 
 @Composable
@@ -81,7 +85,11 @@ fun CentiNavHost(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val completionHost = remember(snackbarHostState, scope) { TaskCompletionHost(snackbarHostState, scope) }
+    val completionVm: CompletionViewModel = viewModel(factory = CompletionViewModel.Factory)
+    val completionHost = remember(snackbarHostState, scope, completionVm) {
+        TaskCompletionHost(snackbarHostState, scope, completionVm)
+    }
+    val gradePrompt by completionVm.gradePrompt.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalTaskCompletion provides completionHost) {
     Scaffold(
@@ -127,7 +135,7 @@ fun CentiNavHost(
             composable(Routes.DECK) {
                 DeckScreen(
                     onEditEvent = { navController.navigate(Routes.edit(it)) },
-                    onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
+                    onOpenPermissions = { navController.navigate(Routes.SETTINGS) },
                 )
             }
             composable(Routes.ALL) {
@@ -143,18 +151,33 @@ fun CentiNavHost(
                         type = NavType.LongType
                         defaultValue = -1L
                     },
+                    navArgument("pick") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
                 ),
             ) {
                 EditEventScreen(
                     onClose = { navController.popBackStack() },
-                    onOpenSettings = { navController.navigate(Routes.PERMISSIONS) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 )
             }
-            composable(Routes.PERMISSIONS) {
-                PermissionsScreen(onBack = { navController.popBackStack() })
+            composable(Routes.SETTINGS) {
+                SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
     }
+    }
+
+    gradePrompt?.let { event ->
+        GradeDialog(
+            event = event,
+            onSave = { grade ->
+                completionVm.setGrade(event.id, grade)
+                completionVm.gradePrompt.value = null
+            },
+            onLater = { completionVm.gradePrompt.value = null },
+        )
     }
 
     LaunchedEffect(pendingEventId) {

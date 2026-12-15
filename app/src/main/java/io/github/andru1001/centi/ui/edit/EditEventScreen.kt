@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package io.github.andru1001.centi.ui.edit
 
@@ -6,7 +6,22 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +70,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
-import io.github.andru1001.centi.ocr.weekToDate
+import io.github.andru1001.centi.academic.CycleMath
+import io.github.andru1001.centi.data.EventCategory
+import io.github.andru1001.centi.data.CourseNames
+import io.github.andru1001.centi.data.EventStatus
+import io.github.andru1001.centi.ui.grades.CourseEditDialog
+import io.github.andru1001.centi.ui.theme.CourseColors
+import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import io.github.andru1001.centi.util.DateFormats
 import io.github.andru1001.centi.util.ValueFormats
 import kotlinx.coroutines.launch
@@ -69,7 +90,9 @@ fun EditEventScreen(
     viewModel: EditEventViewModel = viewModel(factory = EditEventViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val cycleStart by viewModel.cycleStart.collectAsStateWithLifecycle()
+    val currentCycle by viewModel.currentCycle.collectAsStateWithLifecycle()
+    val courses by viewModel.courses.collectAsStateWithLifecycle()
+    val darkTheme = LocalCentiColors.current.dark
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val noCameraMessage = stringResource(R.string.photo_no_camera)
@@ -86,6 +109,15 @@ fun EditEventScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showCourseDialog by remember { mutableStateOf(false) }
+    var photoLaunched by rememberSaveable { mutableStateOf(false) }
+    // Desde el menú "Desde foto o PDF": abre el selector de foto una sola vez.
+    LaunchedEffect(Unit) {
+        if (viewModel.isNew && viewModel.pickMode == "photo" && !photoLaunched) {
+            photoLaunched = true
+            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
     // La tarea pudo completarse (y borrarse) desde la notificación.
     LaunchedEffect(state.notFound) { if (state.notFound) onClose() }
 
@@ -164,35 +196,116 @@ fun EditEventScreen(
                 },
             )
 
-            val types = EventType.entries
+            val categories = EventCategory.entries
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                types.forEachIndexed { index, type ->
+                categories.forEachIndexed { index, category ->
                     SegmentedButton(
+                        selected = state.category == category,
+                        onClick = { viewModel.setCategory(category) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = categories.size),
+                        icon = {},
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (category == EventCategory.ACADEMIC) R.string.category_academic
+                                    else R.string.category_event,
+                                ),
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                }
+            }
+
+            val categoryTypes = if (state.category == EventCategory.ACADEMIC) EventType.academic else EventType.events
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                categoryTypes.forEach { type ->
+                    FilterChip(
                         selected = state.type == type,
                         onClick = { viewModel.setType(type) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
-                        icon = {},
-                        label = { Text(stringResource(type.labelRes), maxLines = 1) },
+                        label = {
+                            Text(if (type.isAcademic) "${type.abbr} · ${type.label}" else type.label)
+                        },
                     )
                 }
             }
 
             SuggestionChipsRow(
                 suggestions.types.take(3).map { t ->
-                    ChipItem(stringResource(t.labelRes), state.type == t) { viewModel.setType(t) }
+                    ChipItem(t.label, state.type == t) {
+                        viewModel.setCategory(t.category)
+                        viewModel.setType(t)
+                    }
                 },
             )
 
-            OutlinedTextField(
-                value = state.subject,
-                onValueChange = viewModel::setSubject,
-                label = { Text(stringResource(R.string.field_subject)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // Selector de curso (ciclo actual + el curso ya asignado, aunque sea de otro ciclo).
+            var courseMenu by remember { mutableStateOf(false) }
+            val selectable = courses.filter { it.cycleId == currentCycle?.id || it.id == state.courseId }
+            val selectedCourse = courses.firstOrNull { it.id == state.courseId }
+            ExposedDropdownMenuBox(expanded = courseMenu, onExpandedChange = { courseMenu = it }) {
+                OutlinedTextField(
+                    value = selectedCourse?.name ?: state.newCourseName?.let { "$it (nuevo)" }
+                        ?: stringResource(R.string.course_none),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.field_course)) },
+                    leadingIcon = if (selectedCourse != null) {
+                        {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(CourseColors.of(selectedCourse.colorIndex).accent(darkTheme)),
+                            )
+                        }
+                    } else null,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = courseMenu) },
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth(),
+                )
+                ExposedDropdownMenu(expanded = courseMenu, onDismissRequest = { courseMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.course_none)) },
+                        onClick = {
+                            viewModel.setCourse(null)
+                            courseMenu = false
+                        },
+                    )
+                    selectable.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(c.name) },
+                            leadingIcon = {
+                                Box(
+                                    Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(CourseColors.of(c.colorIndex).accent(darkTheme)),
+                                )
+                            },
+                            onClick = {
+                                viewModel.setCourse(c.id)
+                                courseMenu = false
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.course_new)) },
+                        onClick = {
+                            courseMenu = false
+                            showCourseDialog = true
+                        },
+                    )
+                }
+            }
             SuggestionChipsRow(
-                suggestions.subjects.take(3).map { s ->
-                    ChipItem(s.take(40), state.subject.trim() == s) { viewModel.setSubject(s) }
+                suggestions.subjects.take(3).map { sName ->
+                    val selected = selectedCourse?.let { CourseNames.key(it.name) == CourseNames.key(sName) } == true
+                    ChipItem(sName.take(40), selected) { viewModel.suggestCourse(sName) }
                 },
             )
 
@@ -205,20 +318,24 @@ fun EditEventScreen(
                 }
             }
 
-            // Fechas sugeridas: las del texto y las derivadas de "Semana N" si hay inicio de ciclo.
+            if (state.dateEstimated) {
+                AssistChip(onClick = {}, label = { Text(stringResource(R.string.date_estimated)) })
+            }
+
+            // Fechas sugeridas: las del texto y las derivadas de "Semana N" del ciclo actual.
             val dateChips = buildList {
                 suggestions.dates.take(3).forEach { date ->
                     add(ChipItem(DateFormats.chipDate(date), state.date == date) { viewModel.setDate(date) })
                 }
                 suggestions.weeks.forEach { week ->
-                    val start = cycleStart
-                    if (start == null) {
+                    val cycle = currentCycle
+                    if (cycle == null) {
                         add(ChipItem(stringResource(R.string.week_chip_setup, week), false, onOpenSettings))
                     } else {
-                        val date = weekToDate(start, week)
+                        val date = CycleMath.fridayOfWeek(cycle.startEpochDay, week)
                         add(
                             ChipItem("Sem. $week · ${DateFormats.chipDate(date)}", state.date == date) {
-                                viewModel.setDate(date)
+                                viewModel.setDate(date, estimated = true)
                             },
                         )
                     }
@@ -231,6 +348,7 @@ fun EditEventScreen(
                 },
             )
 
+            if (state.type.isAcademic) {
             Text(stringResource(R.string.field_value), style = MaterialTheme.typography.titleSmall)
             val kinds = ValueKind.entries
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -285,6 +403,20 @@ fun EditEventScreen(
                 },
             )
 
+            if (state.valueKind == ValueKind.PERCENT) {
+                OutlinedTextField(
+                    value = state.gradeText,
+                    onValueChange = viewModel::setGradeText,
+                    label = { Text(stringResource(R.string.field_grade)) },
+                    isError = state.gradeError,
+                    supportingText = { if (state.gradeError) Text(stringResource(R.string.grade_invalid)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            }
+
             OutlinedTextField(
                 value = state.notes,
                 onValueChange = viewModel::setNotes,
@@ -293,7 +425,36 @@ fun EditEventScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            if (state.status == EventStatus.DONE) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val doneDate = state.completedAt?.let {
+                        DateFormats.shortDate(
+                            Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+                        )
+                    }.orEmpty()
+                    Text(stringResource(R.string.done_on, doneDate))
+                    TextButton(onClick = viewModel::markPending) { Text(stringResource(R.string.mark_pending)) }
+                }
+            }
+
         }
+    }
+
+    if (showCourseDialog) {
+        CourseEditDialog(
+            initial = null,
+            cycleId = currentCycle?.id ?: 1L,
+            suggestedColor = viewModel.suggestedColor(),
+            onDismiss = { showCourseDialog = false },
+            onSave = {
+                viewModel.createCourse(it)
+                showCourseDialog = false
+            },
+        )
     }
 
     if (showDatePicker) {

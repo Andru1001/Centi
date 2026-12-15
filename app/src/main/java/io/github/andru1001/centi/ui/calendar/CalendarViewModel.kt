@@ -6,9 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
+import io.github.andru1001.centi.data.Course
+import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -29,9 +29,13 @@ fun gridStart(month: YearMonth): LocalDate =
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(
-    private val repository: EventRepository,
-    private val appScope: CoroutineScope,
+    repository: EventRepository,
+    courseRepository: CourseRepository,
 ) : ViewModel() {
+
+    val courses: StateFlow<Map<Long, Course>> = courseRepository.observeAllCourses()
+        .map { list -> list.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _month = MutableStateFlow(YearMonth.now())
     val month: StateFlow<YearMonth> = _month
@@ -42,7 +46,7 @@ class CalendarViewModel(
     val eventsByDay: StateFlow<Map<LocalDate, List<Event>>> = _month
         .flatMapLatest { m ->
             val start = gridStart(m)
-            repository.observeBetween(start, start.plusDays(41))
+            repository.observePendingBetween(start, start.plusDays(41))
         }
         .map { events -> events.groupBy { it.dueDate } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -66,19 +70,11 @@ class CalendarViewModel(
         if (m != _month.value) _month.value = m
     }
 
-    fun complete(event: Event) {
-        appScope.launch { repository.complete(event) }
-    }
-
-    fun restore(event: Event) {
-        appScope.launch { repository.restore(event) }
-    }
-
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CentiApp).container
-                CalendarViewModel(container.repository, container.applicationScope)
+                CalendarViewModel(container.repository, container.courseRepository)
             }
         }
     }

@@ -12,8 +12,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
+import io.github.andru1001.centi.academic.GradeInput
+import io.github.andru1001.centi.data.Course
+import io.github.andru1001.centi.data.CourseNames
+import io.github.andru1001.centi.data.CourseRepository
+import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.EventRepository
+import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.util.ValueFormats
@@ -24,12 +31,13 @@ import io.github.andru1001.centi.ocr.SuggestionParser
 import io.github.andru1001.centi.ocr.Suggestions
 import io.github.andru1001.centi.ocr.TextRecognizerHelper
 import io.github.andru1001.centi.ocr.ValueSuggestion
-import io.github.andru1001.centi.settings.CycleSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,8 +50,16 @@ data class PhotoUi(val status: PhotoStatus = PhotoStatus.NONE, val thumbnail: Bi
 
 data class EditUiState(
     val title: String = "",
-    val type: EventType = EventType.TAREA,
-    val subject: String = "",
+    val category: EventCategory = EventCategory.ACADEMIC,
+    val type: EventType = EventType.TA,
+    val courseId: Long? = null,
+    /** Curso propuesto por la foto (aún no existe); se crea al guardar. */
+    val newCourseName: String? = null,
+    val dateEstimated: Boolean = false,
+    val gradeText: String = "",
+    val gradeError: Boolean = false,
+    val status: EventStatus = EventStatus.PENDING,
+    val completedAt: Long? = null,
     val date: LocalDate = LocalDate.now().plusDays(1),
     val minuteOfDay: Int = 23 * 60 + 59,
     val notes: String = "",
@@ -61,10 +77,19 @@ class EditEventViewModel(
     private val repository: EventRepository,
     private val savedStateHandle: SavedStateHandle,
     private val appContext: Context,
-    cycleSettings: CycleSettings,
+    private val courseRepository: CourseRepository,
 ) : ViewModel() {
 
-    val cycleStart: StateFlow<LocalDate?> = cycleSettings.cycleStart
+    val currentCycle: StateFlow<Cycle?> = courseRepository.observeCurrentCycle()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val courses: StateFlow<List<Course>> = courseRepository.observeAllCourses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Evento cargado: al guardar se parte de él para no perder ningún campo. */
+    private var loaded: Event? = null
+
+    val pickMode: String = savedStateHandle.get<String>("pick").orEmpty()
 
     private val recognizer = TextRecognizerHelper()
     private var readJob: Job? = null
@@ -82,10 +107,16 @@ class EditEventViewModel(
                 if (e == null) {
                     _state.update { it.copy(notFound = true) }
                 } else {
+                    loaded = e
                     _state.value = EditUiState(
                         title = e.title,
+                        category = e.type.category,
                         type = e.type,
-                        subject = e.subject,
+                        courseId = e.courseId,
+                        dateEstimated = e.dateEstimated,
+                        gradeText = e.grade?.let { ValueFormats.number(it) }.orEmpty(),
+                        status = e.status,
+                        completedAt = e.completedAt,
                         date = e.dueDate,
                         minuteOfDay = e.dueMinuteOfDay,
                         notes = e.notes,
@@ -101,8 +132,43 @@ class EditEventViewModel(
 
     fun setTitle(v: String) = _state.update { it.copy(title = v, titleError = false) }
     fun setType(v: EventType) = _state.update { it.copy(type = v) }
-    fun setSubject(v: String) = _state.update { it.copy(subject = v) }
-    fun setDate(v: LocalDate) = _state.update { it.copy(date = v) }
+
+    fun setCategory(v: EventCategory) = _state.update {
+        if (it.category == v) it else it.copy(
+            category = v,
+            type = if (v == EventCategory.ACADEMIC) EventType.TA else EventType.CONGRESO,
+        )
+    }
+
+    fun setCourse(id: Long?) = _state.update { it.copy(courseId = id, newCourseName = null) }
+
+    /** Chip de materia de la foto: elige el curso que coincide o propone crearlo. */
+    fun suggestCourse(name: String) {
+        val match = courses.value.firstOrNull { CourseNames.key(it.name) == CourseNames.key(name) }
+        if (match != null) setCourse(match.id)
+        else _state.update { it.copy(courseId = null, newCourseName = CourseNames.prettify(name)) }
+    }
+
+    /** Crea el curso en el ciclo actual (diálogo "Nuevo curso…") y lo selecciona. */
+    fun createCourse(course: Course) {
+        viewModelScope.launch {
+            val cycleId = currentCycle.value?.id ?: courseRepository.getCurrentCycle()?.id ?: 1L
+            val id = courseRepository.saveCourse(course.copy(cycleId = cycleId))
+            setCourse(id)
+        }
+    }
+
+    /** Primer color libre del ciclo actual. */
+    fun suggestedColor(): Int {
+        val cycleId = currentCycle.value?.id
+        return CourseNames.nextColor(courses.value.filter { it.cycleId == cycleId }.map { it.colorIndex }.toSet())
+    }
+
+    /** Cambiar la fecha a mano deja de ser "estimada"; las fechas de semana sí lo son. */
+    fun setDate(v: LocalDate, estimated: Boolean = false) =
+        _state.update { it.copy(date = v, dateEstimated = estimated) }
+
+    fun setGradeText(v: String) = _state.update { it.copy(gradeText = v, gradeError = false) }
     fun setMinuteOfDay(v: Int) = _state.update { it.copy(minuteOfDay = v) }
     fun setNotes(v: String) = _state.update { it.copy(notes = v) }
     fun setValueKind(v: ValueKind) = _state.update { it.copy(valueKind = v) }
@@ -181,19 +247,43 @@ class EditEventViewModel(
     private fun EditUiState.valueNumber(): Double? =
         valueText.trim().replace(',', '.').toDoubleOrNull()
 
-    private fun EditUiState.toEvent() = Event(
-        id = if (isNew) 0L else eventId,
-        title = title.trim(),
-        type = type,
-        subject = subject.trim(),
-        dueDateEpochDay = date.toEpochDay(),
-        dueMinuteOfDay = minuteOfDay,
-        notes = notes,
-        valueKind = if (valueNumber() == null) ValueKind.NONE else valueKind,
-        value = if (valueKind == ValueKind.NONE) null else valueNumber(),
-        valueOf = if (valueKind == ValueKind.NONE) "" else valueOf.trim(),
-        createdAt = createdAt,
-    )
+    private fun EditUiState.toEvent(resolvedCourseId: Long?): Event {
+        val academic = type.isAcademic
+        val number = valueNumber()
+        val kind = if (!academic || number == null) ValueKind.NONE else valueKind
+        val grade = if (academic && kind == ValueKind.PERCENT) GradeInput.parse(gradeText) else null
+        val base = loaded
+        return if (base != null) {
+            base.copy(
+                title = title.trim(),
+                type = type,
+                dueDateEpochDay = date.toEpochDay(),
+                dueMinuteOfDay = minuteOfDay,
+                notes = notes,
+                valueKind = kind,
+                value = if (kind == ValueKind.NONE) null else number,
+                valueOf = if (kind == ValueKind.NONE) "" else valueOf.trim(),
+                courseId = resolvedCourseId,
+                dateEstimated = dateEstimated,
+                grade = if (kind == ValueKind.PERCENT) grade else base.grade,
+            )
+        } else {
+            Event(
+                title = title.trim(),
+                type = type,
+                dueDateEpochDay = date.toEpochDay(),
+                dueMinuteOfDay = minuteOfDay,
+                notes = notes,
+                valueKind = kind,
+                value = if (kind == ValueKind.NONE) null else number,
+                valueOf = if (kind == ValueKind.NONE) "" else valueOf.trim(),
+                createdAt = createdAt,
+                courseId = resolvedCourseId,
+                dateEstimated = dateEstimated,
+                grade = grade,
+            )
+        }
+    }
 
     fun save(onDone: () -> Unit) {
         val current = _state.value
@@ -201,16 +291,48 @@ class EditEventViewModel(
             _state.update { it.copy(titleError = true) }
             return
         }
+        if (current.gradeText.isNotBlank() && GradeInput.parse(current.gradeText) == null) {
+            _state.update { it.copy(gradeError = true) }
+            return
+        }
         viewModelScope.launch {
-            repository.save(current.toEvent())
+            var courseId = current.courseId
+            val proposed = current.newCourseName
+            if (courseId == null && proposed != null) {
+                val cycleId = courseRepository.getCurrentCycle()?.id ?: 1L
+                val existing = courseRepository.getCourses(cycleId)
+                courseId = courseRepository.saveCourse(
+                    Course(
+                        cycleId = cycleId,
+                        name = proposed,
+                        shortName = CourseNames.shortName(proposed),
+                        code = "",
+                        credits = 3,
+                        colorIndex = CourseNames.nextColor(existing.map { it.colorIndex }.toSet()),
+                        createdAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            repository.save(current.toEvent(courseId))
             onDone()
+        }
+    }
+
+    /** "Marcar como pendiente" desde Editar. */
+    fun markPending() {
+        val e = loaded ?: return
+        viewModelScope.launch {
+            repository.undoDone(e)
+            loaded = e.copy(status = EventStatus.PENDING, completedAt = null)
+            _state.update { it.copy(status = EventStatus.PENDING, completedAt = null) }
         }
     }
 
     fun delete(onDone: () -> Unit) {
         if (isNew) return
         viewModelScope.launch {
-            repository.delete(_state.value.toEvent())
+            val e = loaded ?: return@launch
+            repository.delete(e)
             onDone()
         }
     }
@@ -226,7 +348,7 @@ class EditEventViewModel(
                     container.repository,
                     createSavedStateHandle(),
                     this[APPLICATION_KEY] as CentiApp,
-                    container.cycleSettings,
+                    container.courseRepository,
                 )
             }
         }

@@ -2,25 +2,32 @@
 <resources>
     <string name="app_name">Centi</string>
 
-    <string name="type_tarea">Tarea</string>
-    <string name="type_examen">Examen</string>
-    <string name="type_congreso">Congreso</string>
-    <string name="type_otro">Otro</string>
 
     <string name="channel_name">Recordatorios</string>
-    <string name="channel_description">Avisos 2 días y 1 día antes de cada evento</string>
+    <string name="channel_description">Avisos antes de cada carta según su peso</string>
     <string name="notif_in_days">En %1$d días: %2$s</string>
     <string name="notif_tomorrow">Mañana: %1$s</string>
-    <string name="notif_mark_done">Completar</string>
+    <string name="notif_mark_done">Hecha</string>
+    <string name="notif_in_week">En una semana: %1$s</string>
     <string name="notif_test_title">Recordatorio de prueba</string>
     <string name="notif_test_text">Los recordatorios funcionan correctamente.</string>
 
-    <string name="permissions_title">Ajustes</string>
-    <string name="cycle_start_title">Inicio del ciclo (lunes de la semana 1)</string>
-    <string name="cycle_start_unset">Sin configurar</string>
-    <string name="cycle_start_help">Sirve para convertir \"Semana 7\" de un documento en una fecha.</string>
-    <string name="cycle_start_pick">Elegir fecha</string>
-    <string name="cycle_start_clear">Quitar</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="weighted_title">Avisos según el peso</string>
+    <string name="weighted_help">Exámenes de 25 % o más: 7, 3 y 1 día antes. Desactivado: 2 y 1 día antes para todo</string>
+    <string name="cycles_title">Ciclos</string>
+    <string name="cycles_help">El ciclo actual sirve para convertir \"Semana 7\" en una fecha y para contar las patas de Centi.</string>
+    <string name="cycle_current">actual</string>
+    <string name="cycle_make_current">Marcar como actual</string>
+    <string name="cycle_new">Nuevo ciclo</string>
+    <string name="cycle_edit">Editar ciclo</string>
+    <string name="cycle_name">Nombre (p. ej. 2026-2)</string>
+    <string name="cycle_start_label">Lunes de la semana 1</string>
+    <string name="cycle_weeks">Número de semanas</string>
     <string name="back">Volver</string>
     <string name="perm_notifications">Notificaciones</string>
     <string name="perm_exact_alarms">Alarmas exactas</string>
@@ -36,8 +43,8 @@
     <string name="nav_deck">Mazo</string>
     <string name="nav_all">Todas</string>
     <string name="nav_calendar">Calendario</string>
-    <string name="add_event">Añadir tarea</string>
-    <string name="mark_completed">Marcar como completada</string>
+    <string name="add_event">Añadir carta</string>
+    <string name="mark_completed">Marcar como hecha</string>
     <string name="action_edit">Editar</string>
     <string name="deck_empty_title">Nada pendiente</string>
     <string name="deck_empty_text">Toca + para añadir una tarea.</string>
@@ -54,11 +61,11 @@
     <string name="prev_month">Mes anterior</string>
     <string name="next_month">Mes siguiente</string>
 
-    <string name="edit_new_title">Nueva tarea</string>
-    <string name="edit_edit_title">Editar tarea</string>
+    <string name="edit_new_title">Nueva carta</string>
+    <string name="edit_edit_title">Editar carta</string>
     <string name="field_title">Título</string>
     <string name="field_title_required">El título es obligatorio</string>
-    <string name="field_subject">Materia</string>
+    <string name="field_course">Curso</string>
     <string name="field_date">Fecha</string>
     <string name="field_time">Hora</string>
     <string name="field_value">Valor</string>
@@ -72,7 +79,7 @@
     <string name="action_delete">Borrar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_accept">Aceptar</string>
-    <string name="delete_confirm_title">Borrar tarea</string>
+    <string name="delete_confirm_title">Borrar carta</string>
     <string name="delete_confirm_text">Esta acción no se puede deshacer.</string>
 
     <string name="photo_pick">Elegir foto</string>
@@ -84,8 +91,23 @@
     <string name="photo_error">No se pudo leer la imagen</string>
     <string name="photo_remove">Quitar foto</string>
     <string name="photo_no_camera">No hay aplicación de cámara disponible</string>
-    <string name="week_chip_setup">Sem. %1$d — configura el inicio del ciclo</string>
+    <string name="week_chip_setup">Sem. %1$d — sin ciclo actual</string>
     <string name="warn_notifications">Las notificaciones están desactivadas; no recibirás recordatorios.</string>
     <string name="warn_exact_alarms">Sin permiso de alarmas exactas, los recordatorios pueden retrasarse.</string>
     <string name="warn_battery">Permite la app en segundo plano para que los recordatorios lleguen a tiempo.</string>
+    <string name="category_academic">Académica</string>
+    <string name="category_event">Evento</string>
+    <string name="field_grade">Nota (0 a 20)</string>
+    <string name="grade_invalid">Escribe un número de 0 a 20</string>
+    <string name="course_none">Sin curso</string>
+    <string name="course_new">Nuevo curso…</string>
+    <string name="course_dialog_title">Curso</string>
+    <string name="course_name">Nombre</string>
+    <string name="course_short">Nombre corto</string>
+    <string name="course_code">Código (opcional)</string>
+    <string name="course_credits">Créditos</string>
+    <string name="course_color">Color</string>
+    <string name="date_estimated">Fecha estimada (sílabo)</string>
+    <string name="done_on">Hecha el %1$s</string>
+    <string name="mark_pending">Marcar como pendiente</string>
 </resources>

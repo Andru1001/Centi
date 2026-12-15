@@ -75,12 +75,13 @@ fun DeckScreen(
     viewModel: TasksViewModel = viewModel(factory = TasksViewModel.Factory),
 ) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val courses by viewModel.courses.collectAsStateWithLifecycle()
     val today by viewModel.today.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshToday() }
 
     val permissionsMissing = rememberPermissionsMissing()
     val haptic = LocalHapticFeedback.current
-    val completeTask = rememberCompleteTask(viewModel::complete, viewModel::restore)
+    val completeTask = rememberCompleteTask()
     val scope = rememberCoroutineScope()
     val deck = rememberDeckState()
 
@@ -188,6 +189,7 @@ fun DeckScreen(
                             key(event.id) {
                                 DeckCard(
                                     event = event,
+                                    course = event.courseId?.let { courses[it] },
                                     today = today,
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -270,6 +272,7 @@ fun DeckScreen(
     sheetEvent?.let { event ->
         TaskActionsSheet(
             event = event,
+            course = event.courseId?.let { courses[it] },
             today = today,
             onDismiss = { sheetEvent = null },
             onComplete = completeTask,

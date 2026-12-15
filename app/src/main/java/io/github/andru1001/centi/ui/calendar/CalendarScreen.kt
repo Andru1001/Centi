@@ -55,10 +55,11 @@ fun CalendarScreen(
     val selected by viewModel.selectedDate.collectAsStateWithLifecycle()
     val eventsByDay by viewModel.eventsByDay.collectAsStateWithLifecycle()
     val selectedEvents by viewModel.selectedEvents.collectAsStateWithLifecycle()
+    val courses by viewModel.courses.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
     val haptic = LocalHapticFeedback.current
-    val completeTask = rememberCompleteTask(viewModel::complete, viewModel::restore)
+    val completeTask = rememberCompleteTask()
     var sheetEvent by remember { mutableStateOf<Event?>(null) }
 
     Scaffold(
@@ -91,6 +92,7 @@ fun CalendarScreen(
                 selected = selected,
                 today = today,
                 eventsByDay = eventsByDay,
+                courses = courses,
                 onSelect = viewModel::select,
             )
             Text(
@@ -111,6 +113,7 @@ fun CalendarScreen(
                     items(selectedEvents, key = { it.id }) { event ->
                         TaskTile(
                             event = event,
+                            course = event.courseId?.let { courses[it] },
                             today = today,
                             onClick = { onEditEvent(event.id) },
                             onLongClick = {
@@ -128,6 +131,7 @@ fun CalendarScreen(
     sheetEvent?.let { event ->
         TaskActionsSheet(
             event = event,
+            course = event.courseId?.let { courses[it] },
             today = today,
             onDismiss = { sheetEvent = null },
             onComplete = completeTask,

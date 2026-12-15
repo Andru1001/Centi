@@ -1,14 +1,11 @@
 package io.github.andru1001.centi.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
 
 private val LightColors = lightColorScheme(
     primary = Primary,
@@ -23,7 +20,13 @@ private val LightColors = lightColorScheme(
     onBackground = OnSurfaceLight,
     onSurface = OnSurfaceLight,
     surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    surfaceContainerLow = SurfaceContainerLowLight,
+    surfaceContainer = SurfaceContainerLight,
+    surfaceContainerHigh = SurfaceContainerHighLight,
     outline = OutlineLight,
+    outlineVariant = OutlineVariantLight,
+    error = ErrorLight,
 )
 
 private val DarkColors = darkColorScheme(
@@ -33,25 +36,29 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = OnPrimaryContainerDark,
     secondary = SecondaryDark,
     secondaryContainer = SecondaryContainerDark,
+    tertiary = TertiaryDark,
     background = BackgroundDark,
     surface = BackgroundDark,
     onBackground = OnSurfaceDark,
     onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    surfaceContainerLow = SurfaceContainerLowDark,
+    surfaceContainer = SurfaceContainerDark,
+    surfaceContainerHigh = SurfaceContainerHighDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark,
+    error = ErrorDark,
 )
 
 @Composable
 fun CentiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val centiColors = if (darkTheme) DarkCentiColors else LightCentiColors
+    CompositionLocalProvider(LocalCentiColors provides centiColors) {
+        MaterialTheme(colorScheme = colorScheme, typography = AppTypography, content = content)
     }
-    MaterialTheme(colorScheme = colorScheme, typography = AppTypography, content = content)
 }

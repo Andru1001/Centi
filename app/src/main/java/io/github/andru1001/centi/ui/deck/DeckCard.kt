@@ -20,27 +20,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
-import io.github.andru1001.centi.ui.components.color
+import io.github.andru1001.centi.ui.components.accentFor
 import io.github.andru1001.centi.util.DateFormats
-import io.github.andru1001.centi.util.ValueFormats
+import io.github.andru1001.centi.util.valueLabel
 import java.time.LocalDate
 
 @Composable
-fun DeckCard(event: Event, today: LocalDate, modifier: Modifier = Modifier) {
+fun DeckCard(event: Event, course: Course?, today: LocalDate, modifier: Modifier = Modifier) {
     val overdue = event.dueDate.isBefore(today)
     ElevatedCard(modifier = modifier) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(event.type.color())
+                    .background(accentFor(event, course))
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = stringResource(event.type.labelRes).uppercase(),
+                    text = event.type.badgeText,
                     style = MaterialTheme.typography.labelLarge,
                     color = androidx.compose.ui.graphics.Color.White,
                     fontWeight = FontWeight.Bold,
@@ -64,9 +65,9 @@ fun DeckCard(event: Event, today: LocalDate, modifier: Modifier = Modifier) {
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (event.subject.isNotBlank()) {
+                if (course != null) {
                     Text(
-                        text = event.subject,
+                        text = course.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -81,7 +82,7 @@ fun DeckCard(event: Event, today: LocalDate, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 )
-                ValueFormats.label(event)?.let {
+                event.valueLabel()?.let {
                     Text(text = it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
                 }
                 if (event.notes.isNotBlank()) {

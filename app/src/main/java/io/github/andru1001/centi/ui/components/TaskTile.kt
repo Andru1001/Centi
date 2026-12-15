@@ -20,30 +20,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
-import io.github.andru1001.centi.data.EventType
-import io.github.andru1001.centi.ui.theme.TypeCongreso
-import io.github.andru1001.centi.ui.theme.TypeExamen
-import io.github.andru1001.centi.ui.theme.TypeOtro
-import io.github.andru1001.centi.ui.theme.TypeTarea
 import io.github.andru1001.centi.util.DateFormats
-import io.github.andru1001.centi.util.ValueFormats
+import io.github.andru1001.centi.util.valueLabel
 import java.time.LocalDate
-
-fun EventType.color(): Color = when (this) {
-    EventType.TAREA -> TypeTarea
-    EventType.EXAMEN -> TypeExamen
-    EventType.CONGRESO -> TypeCongreso
-    EventType.OTRO -> TypeOtro
-}
 
 /** Tarjeta compacta: formato cuadrícula (pestaña Todas) o fila (Calendario). */
 @Composable
 fun TaskTile(
     event: Event,
+    course: Course?,
     today: LocalDate,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -63,7 +52,7 @@ fun TaskTile(
                 Modifier
                     .width(6.dp)
                     .fillMaxHeight()
-                    .background(event.type.color()),
+                    .background(accentFor(event, course)),
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
@@ -73,7 +62,7 @@ fun TaskTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (asRow) {
-                    val details = listOf(event.subject, DateFormats.time(event.dueMinuteOfDay))
+                    val details = listOf(course?.shortName.orEmpty(), DateFormats.time(event.dueMinuteOfDay))
                         .filter { it.isNotBlank() }
                         .joinToString(" · ")
                     Text(text = details, style = MaterialTheme.typography.bodyMedium)
@@ -83,7 +72,7 @@ fun TaskTile(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                ValueFormats.label(event)?.let {
+                event.valueLabel()?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelMedium,

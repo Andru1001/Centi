@@ -28,9 +28,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.DateFormats
-import io.github.andru1001.centi.util.ValueFormats
+import io.github.andru1001.centi.util.valueLabel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -38,6 +39,7 @@ import java.time.LocalDate
 @Composable
 fun TaskActionsSheet(
     event: Event,
+    course: Course?,
     today: LocalDate,
     onDismiss: () -> Unit,
     onComplete: (Event) -> Unit,
@@ -60,9 +62,9 @@ fun TaskActionsSheet(
                     Modifier
                         .size(12.dp)
                         .clip(CircleShape)
-                        .background(event.type.color()),
+                        .background(accentFor(event, course)),
                 )
-                val typeAndSubject = listOf(stringResource(event.type.labelRes), event.subject)
+                val typeAndSubject = listOf(event.type.badgeText, course?.shortName.orEmpty())
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                 Text(typeAndSubject, style = MaterialTheme.typography.bodyMedium)
@@ -71,7 +73,7 @@ fun TaskActionsSheet(
                 "${DateFormats.longDate(event.dueDate)} · ${DateFormats.time(event.dueMinuteOfDay)}",
                 style = MaterialTheme.typography.bodyLarge,
             )
-            ValueFormats.label(event)?.let {
+            event.valueLabel()?.let {
                 Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.tertiary)
             }
             Text(

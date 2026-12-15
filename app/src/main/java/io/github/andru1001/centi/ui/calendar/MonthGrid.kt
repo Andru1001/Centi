@@ -21,8 +21,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
-import io.github.andru1001.centi.ui.components.color
+import io.github.andru1001.centi.ui.components.accentFor
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -34,6 +35,7 @@ fun MonthGrid(
     selected: LocalDate,
     today: LocalDate,
     eventsByDay: Map<LocalDate, List<Event>>,
+    courses: Map<Long, Course>,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,6 +62,7 @@ fun MonthGrid(
                         isSelected = date == selected,
                         isToday = date == today,
                         events = eventsByDay[date].orEmpty(),
+                        courses = courses,
                         onClick = { onSelect(date) },
                         modifier = Modifier.weight(1f),
                     )
@@ -76,6 +79,7 @@ private fun DayCell(
     isSelected: Boolean,
     isToday: Boolean,
     events: List<Event>,
+    courses: Map<Long, Course>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,8 +105,9 @@ private fun DayCell(
             )
         }
         Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            events.map { it.type }.distinct().take(3).forEach { type ->
-                Box(Modifier.size(5.dp).clip(CircleShape).background(type.color()))
+            val colors = events.map { accentFor(it, it.courseId?.let { id -> courses[id] }) }
+            colors.distinct().take(3).forEach { color ->
+                Box(Modifier.size(5.dp).clip(CircleShape).background(color))
             }
         }
     }
