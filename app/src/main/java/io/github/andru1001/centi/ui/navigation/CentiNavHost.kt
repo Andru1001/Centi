@@ -10,18 +10,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -35,13 +40,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.ui.all.AllTasksScreen
 import io.github.andru1001.centi.ui.calendar.CalendarScreen
 import io.github.andru1001.centi.ui.edit.EditEventScreen
-import io.github.andru1001.centi.ui.list.EventListScreen
+import io.github.andru1001.centi.ui.components.LocalTaskCompletion
+import io.github.andru1001.centi.ui.components.TaskCompletionHost
+import io.github.andru1001.centi.ui.deck.DeckScreen
 import io.github.andru1001.centi.ui.settings.PermissionsScreen
 
 object Routes {
-    const val LIST = "lista"
+    const val DECK = "mazo"
+    const val ALL = "todas"
     const val CALENDAR = "calendario"
     const val EDIT = "editar?eventId={eventId}"
     const val PERMISSIONS = "permisos"
@@ -58,7 +67,7 @@ fun CentiNavHost(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isMainRoute = currentRoute == Routes.LIST || currentRoute == Routes.CALENDAR
+    val isMainRoute = currentRoute == Routes.DECK || currentRoute == Routes.ALL || currentRoute == Routes.CALENDAR
 
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -70,21 +79,33 @@ fun CentiNavHost(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val completionHost = remember(snackbarHostState, scope) { TaskCompletionHost(snackbarHostState, scope) }
+
+    CompositionLocalProvider(LocalTaskCompletion provides completionHost) {
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (isMainRoute) {
                 NavigationBar {
                     NavigationBarItem(
-                        selected = currentRoute == Routes.LIST,
-                        onClick = { navigateToTab(navController, Routes.LIST) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_upcoming)) },
+                        selected = currentRoute == Routes.DECK,
+                        onClick = { navigateToTab(navController, Routes.DECK) },
+                        icon = { Icon(painterResource(R.drawable.ic_deck), contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_deck)) },
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.ALL,
+                        onClick = { navigateToTab(navController, Routes.ALL) },
+                        icon = { Icon(painterResource(R.drawable.ic_grid), contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_all)) },
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.CALENDAR,
                         onClick = { navigateToTab(navController, Routes.CALENDAR) },
-                        icon = { Icon(painterResource(R.drawable.ic_notification), contentDescription = null) },
+                        icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                         label = { Text(stringResource(R.string.nav_calendar)) },
                     )
                 }
@@ -100,14 +121,17 @@ fun CentiNavHost(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.LIST,
+            startDestination = Routes.DECK,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Routes.LIST) {
-                EventListScreen(
+            composable(Routes.DECK) {
+                DeckScreen(
                     onEditEvent = { navController.navigate(Routes.edit(it)) },
                     onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
                 )
+            }
+            composable(Routes.ALL) {
+                AllTasksScreen(onEditEvent = { navController.navigate(Routes.edit(it)) })
             }
             composable(Routes.CALENDAR) {
                 CalendarScreen(onEditEvent = { navController.navigate(Routes.edit(it)) })
@@ -127,6 +151,7 @@ fun CentiNavHost(
                 PermissionsScreen(onBack = { navController.popBackStack() })
             }
         }
+    }
     }
 
     LaunchedEffect(pendingEventId) {

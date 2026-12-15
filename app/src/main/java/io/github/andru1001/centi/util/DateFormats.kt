@@ -1,6 +1,7 @@
 package io.github.andru1001.centi.util
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -18,11 +19,22 @@ object DateFormats {
     /** "HH:mm" a partir de minutos del día. */
     fun time(minuteOfDay: Int): String = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 
-    /** Etiqueta de sección: "Vencidos", "Hoy", "Mañana" o fecha larga. */
-    fun sectionLabel(date: LocalDate, today: LocalDate): String = when {
-        date.isBefore(today) -> "Vencidos"
-        date == today -> "Hoy"
-        date == today.plusDays(1) -> "Mañana"
-        else -> longDate(date)
+    private val monthsShort = listOf(
+        "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+    )
+
+    /** "16 dic" */
+    fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${monthsShort[date.monthValue - 1]}"
+
+    /** Cuenta relativa: "Hoy", "Mañana", "En 3 días", "Venció ayer", "Vencida hace 2 días". */
+    fun relativeDue(date: LocalDate, today: LocalDate): String {
+        val days = ChronoUnit.DAYS.between(today, date)
+        return when {
+            days == 0L -> "Hoy"
+            days == 1L -> "Mañana"
+            days > 1L -> "En $days días"
+            days == -1L -> "Venció ayer"
+            else -> "Vencida hace ${-days} días"
+        }
     }
 }

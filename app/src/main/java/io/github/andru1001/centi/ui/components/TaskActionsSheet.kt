@@ -1,0 +1,110 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package io.github.andru1001.centi.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.andru1001.centi.R
+import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.util.DateFormats
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** Hoja que aparece con la pulsación larga sobre una tarea. */
+@Composable
+fun TaskActionsSheet(
+    event: Event,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onComplete: (Event) -> Unit,
+    onEdit: (Event) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(event.title, style = MaterialTheme.typography.titleLarge, maxLines = 3)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(event.type.color()),
+                )
+                val typeAndSubject = listOf(stringResource(event.type.labelRes), event.subject)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                Text(typeAndSubject, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                "${DateFormats.longDate(event.dueDate)} · ${DateFormats.time(event.dueMinuteOfDay)}",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                DateFormats.relativeDue(event.dueDate, today),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (event.dueDate.isBefore(today)) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary,
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                        onComplete(event)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.mark_completed)) }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                        onEdit(event)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.action_edit)) }
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.action_cancel)) }
+        }
+    }
+}

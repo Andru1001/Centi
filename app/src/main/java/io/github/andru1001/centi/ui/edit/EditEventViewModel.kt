@@ -24,7 +24,7 @@ data class EditUiState(
     val date: LocalDate = LocalDate.now().plusDays(1),
     val minuteOfDay: Int = 23 * 60 + 59,
     val notes: String = "",
-    val completed: Boolean = false,
+    val notFound: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val titleError: Boolean = false,
 )
@@ -43,7 +43,10 @@ class EditEventViewModel(
     init {
         if (!isNew) {
             viewModelScope.launch {
-                repository.getById(eventId)?.let { e ->
+                val e = repository.getById(eventId)
+                if (e == null) {
+                    _state.update { it.copy(notFound = true) }
+                } else {
                     _state.value = EditUiState(
                         title = e.title,
                         type = e.type,
@@ -51,7 +54,6 @@ class EditEventViewModel(
                         date = e.dueDate,
                         minuteOfDay = e.dueMinuteOfDay,
                         notes = e.notes,
-                        completed = e.completed,
                         createdAt = e.createdAt,
                     )
                 }
@@ -65,7 +67,6 @@ class EditEventViewModel(
     fun setDate(v: LocalDate) = _state.update { it.copy(date = v) }
     fun setMinuteOfDay(v: Int) = _state.update { it.copy(minuteOfDay = v) }
     fun setNotes(v: String) = _state.update { it.copy(notes = v) }
-    fun setCompleted(v: Boolean) = _state.update { it.copy(completed = v) }
 
     private fun EditUiState.toEvent() = Event(
         id = if (isNew) 0L else eventId,
@@ -75,7 +76,6 @@ class EditEventViewModel(
         dueDateEpochDay = date.toEpochDay(),
         dueMinuteOfDay = minuteOfDay,
         notes = notes,
-        completed = completed,
         createdAt = createdAt,
     )
 

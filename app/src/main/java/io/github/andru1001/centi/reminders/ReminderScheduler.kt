@@ -18,7 +18,6 @@ class ReminderScheduler(
 
     fun schedule(event: Event) {
         cancelAlarms(event.id)
-        if (event.completed) return
         val triggers = computeTriggers(event.dueDate, Instant.now(), ZoneId.systemDefault())
         for ((offset, instant) in triggers) {
             val intent = reminderIntent()

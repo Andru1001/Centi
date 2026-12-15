@@ -73,3 +73,16 @@ private fun WarningCard(text: String, buttonLabel: String, onClick: () -> Unit) 
         }
     }
 }
+
+/** True si falta algún permiso relevante; se refresca al volver a la app. */
+@Composable
+fun rememberPermissionsMissing(): Boolean {
+    val context = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    return remember(refresh) {
+        !Permissions.notificationsEnabled(context) ||
+            !Permissions.canScheduleExactAlarms(context) ||
+            !Permissions.isIgnoringBatteryOptimizations(context)
+    }
+}

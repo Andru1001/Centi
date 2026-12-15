@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.andru1001.centi.CentiApp
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +28,10 @@ fun gridStart(month: YearMonth): LocalDate =
     month.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CalendarViewModel(private val repository: EventRepository) : ViewModel() {
+class CalendarViewModel(
+    private val repository: EventRepository,
+    private val appScope: CoroutineScope,
+) : ViewModel() {
 
     private val _month = MutableStateFlow(YearMonth.now())
     val month: StateFlow<YearMonth> = _month
@@ -62,15 +66,19 @@ class CalendarViewModel(private val repository: EventRepository) : ViewModel() {
         if (m != _month.value) _month.value = m
     }
 
-    fun setCompleted(id: Long, done: Boolean) {
-        viewModelScope.launch { repository.setCompleted(id, done) }
+    fun complete(event: Event) {
+        appScope.launch { repository.complete(event) }
+    }
+
+    fun restore(event: Event) {
+        appScope.launch { repository.restore(event) }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CentiApp).container
-                CalendarViewModel(container.repository)
+                CalendarViewModel(container.repository, container.applicationScope)
             }
         }
     }

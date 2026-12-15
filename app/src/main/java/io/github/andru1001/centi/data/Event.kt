@@ -14,7 +14,6 @@ data class Event(
     val dueDateEpochDay: Long,
     val dueMinuteOfDay: Int,
     val notes: String,
-    val completed: Boolean = false,
     val createdAt: Long,
 ) {
     val dueDate: LocalDate get() = LocalDate.ofEpochDay(dueDateEpochDay)

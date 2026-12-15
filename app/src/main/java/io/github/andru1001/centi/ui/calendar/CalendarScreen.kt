@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -37,7 +39,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
-import io.github.andru1001.centi.ui.components.EventCard
+import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.ui.components.TaskActionsSheet
+import io.github.andru1001.centi.ui.components.TaskTile
+import io.github.andru1001.centi.ui.components.rememberCompleteTask
 import io.github.andru1001.centi.util.DateFormats
 import java.time.LocalDate
 
@@ -52,6 +57,9 @@ fun CalendarScreen(
     val selectedEvents by viewModel.selectedEvents.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
+    val haptic = LocalHapticFeedback.current
+    val completeTask = rememberCompleteTask(viewModel::complete, viewModel::restore)
+    var sheetEvent by remember { mutableStateOf<Event?>(null) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -101,14 +109,29 @@ fun CalendarScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(selectedEvents, key = { it.id }) { event ->
-                        EventCard(
+                        TaskTile(
                             event = event,
+                            today = today,
                             onClick = { onEditEvent(event.id) },
-                            onToggleCompleted = { viewModel.setCompleted(event.id, it) },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                sheetEvent = event
+                            },
+                            asRow = true,
                         )
                     }
                 }
             }
         }
+    }
+
+    sheetEvent?.let { event ->
+        TaskActionsSheet(
+            event = event,
+            today = today,
+            onDismiss = { sheetEvent = null },
+            onComplete = completeTask,
+            onEdit = { onEditEvent(it.id) },
+        )
     }
 }

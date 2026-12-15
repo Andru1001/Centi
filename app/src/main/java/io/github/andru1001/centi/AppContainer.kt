@@ -18,7 +18,7 @@ class AppContainer(context: Context) {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database: AppDatabase =
-        Room.databaseBuilder(appContext, AppDatabase::class.java, "agenda-u.db").build()
+        Room.databaseBuilder(appContext, AppDatabase::class.java, "centi.db").build()
     val eventDao: EventDao = database.eventDao()
 
     val notificationHelper = NotificationHelper(appContext)
