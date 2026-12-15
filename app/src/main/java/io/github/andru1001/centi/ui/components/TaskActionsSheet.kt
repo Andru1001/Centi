@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.DateFormats
+import io.github.andru1001.centi.util.ValueFormats
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -70,6 +71,9 @@ fun TaskActionsSheet(
                 "${DateFormats.longDate(event.dueDate)} · ${DateFormats.time(event.dueMinuteOfDay)}",
                 style = MaterialTheme.typography.bodyLarge,
             )
+            ValueFormats.label(event)?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.tertiary)
+            }
             Text(
                 DateFormats.relativeDue(event.dueDate, today),
                 style = MaterialTheme.typography.titleMedium,

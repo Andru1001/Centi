@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -19,6 +20,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -39,11 +41,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.util.DateFormats
 import java.time.Instant
 import java.time.ZoneOffset
@@ -135,6 +139,50 @@ fun EditEventScreen(
                 }
                 OutlinedButton(onClick = { showTimePicker = true }, modifier = Modifier.weight(1f)) {
                     Text(DateFormats.time(state.minuteOfDay))
+                }
+            }
+
+            Text(stringResource(R.string.field_value), style = MaterialTheme.typography.titleSmall)
+            val kinds = ValueKind.entries
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                kinds.forEachIndexed { index, kind ->
+                    SegmentedButton(
+                        selected = state.valueKind == kind,
+                        onClick = { viewModel.setValueKind(kind) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
+                        icon = {},
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (kind) {
+                                        ValueKind.NONE -> R.string.value_none
+                                        ValueKind.PERCENT -> R.string.value_percent
+                                        ValueKind.POINTS -> R.string.value_points
+                                    },
+                                ),
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                }
+            }
+            if (state.valueKind != ValueKind.NONE) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = state.valueText,
+                        onValueChange = viewModel::setValueText,
+                        label = { Text(stringResource(R.string.field_value_number)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = state.valueOf,
+                        onValueChange = viewModel::setValueOf,
+                        label = { Text(stringResource(R.string.field_value_of)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(2f),
+                    )
                 }
             }
 

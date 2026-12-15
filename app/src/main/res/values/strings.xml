@@ -56,6 +56,12 @@
     <string name="field_subject">Materia</string>
     <string name="field_date">Fecha</string>
     <string name="field_time">Hora</string>
+    <string name="field_value">Valor</string>
+    <string name="value_none">Ninguno</string>
+    <string name="value_percent">% de la nota</string>
+    <string name="value_points">Puntos</string>
+    <string name="field_value_number">Cantidad</string>
+    <string name="field_value_of">De (p. ej. nota de EVC)</string>
     <string name="field_notes">Notas</string>
     <string name="action_save">Guardar</string>
     <string name="action_delete">Borrar</string>

@@ -14,6 +14,10 @@ data class Event(
     val dueDateEpochDay: Long,
     val dueMinuteOfDay: Int,
     val notes: String,
+    val valueKind: ValueKind = ValueKind.NONE,
+    val value: Double? = null,
+    /** Sobre qué se aplica el valor ("nota de EVC", "Examen parcial"); puede estar vacío. */
+    val valueOf: String = "",
     val createdAt: Long,
 ) {
     val dueDate: LocalDate get() = LocalDate.ofEpochDay(dueDateEpochDay)

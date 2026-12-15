@@ -23,6 +23,7 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.ui.components.color
 import io.github.andru1001.centi.util.DateFormats
+import io.github.andru1001.centi.util.ValueFormats
 import java.time.LocalDate
 
 @Composable
@@ -80,6 +81,9 @@ fun DeckCard(event: Event, today: LocalDate, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 )
+                ValueFormats.label(event)?.let {
+                    Text(text = it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
+                }
                 if (event.notes.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(

@@ -30,6 +30,7 @@ import io.github.andru1001.centi.ui.theme.TypeExamen
 import io.github.andru1001.centi.ui.theme.TypeOtro
 import io.github.andru1001.centi.ui.theme.TypeTarea
 import io.github.andru1001.centi.util.DateFormats
+import io.github.andru1001.centi.util.ValueFormats
 import java.time.LocalDate
 
 fun EventType.color(): Color = when (this) {
@@ -80,6 +81,15 @@ fun TaskTile(
                     Text(
                         text = "${DateFormats.shortDate(event.dueDate)} · ${DateFormats.time(event.dueMinuteOfDay)}",
                         style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                ValueFormats.label(event)?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
                 }
                 Text(
