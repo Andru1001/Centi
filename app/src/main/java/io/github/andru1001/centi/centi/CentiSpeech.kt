@@ -1,6 +1,9 @@
 package io.github.andru1001.centi.centi
 
 import io.github.andru1001.centi.academic.GradeMath
+import io.github.andru1001.centi.academic.HeavyWeek
+import io.github.andru1001.centi.academic.LoadTask
+import io.github.andru1001.centi.academic.StartPlan
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.util.DateFormats
 import io.github.andru1001.centi.util.ValueFormats
@@ -19,6 +22,8 @@ data class SpeechTask(
     /** Solo si el valor es un porcentaje. */
     val weightPercent: Double?,
     val dateEstimated: Boolean = false,
+    /** Fecha local de creación (para no sugerir empezar antes de que la tarea existiera). */
+    val createdOn: LocalDate? = null,
     val stepsTotal: Int = 0,
     val stepsDone: Int = 0,
 )
@@ -32,6 +37,8 @@ data class SpeechContext(
     /** Hechas en el ciclo tras completar una tarea (null si no se acaba de completar ninguna). */
     val justCompletedCount: Int?,
     val risks: List<CourseRisk>,
+    val cycleStartEpochDay: Long? = null,
+    val cycleWeeks: Int? = null,
 )
 
 enum class BubbleAction { NEXT, OPEN_EVENT, OPEN_SHEET }
@@ -140,6 +147,89 @@ object CentiSpeech {
                     t.title,
                 ),
             )
+        }
+
+        // 5b. Hoy es buen día para empezar.
+        pending.filter { t ->
+            val w = t.weightPercent
+            t.type.isAcademic && w != null && t.due.isAfter(today) &&
+                StartPlan.effectiveStart(t.due, w, t.createdOn) == today
+        }.maxByOrNull { it.weightPercent ?: 0.0 }?.let { t ->
+            val q = "«${t.title}»"
+            val c = t.courseShort?.let { " de $it" }.orEmpty()
+            val w = ValueFormats.number(t.weightPercent ?: 0.0)
+            val d = ChronoUnit.DAYS.between(today, t.due)
+            val faltan = if (d == 1L) "falta 1 día" else "faltan $d días"
+            val faltanCap = faltan.replaceFirstChar { it.uppercase() }
+            out.add(
+                CentiMessage(
+                    "START_TODAY",
+                    pick(
+                        listOf(
+                            "Hoy es buen día para empezar $q$c ($w%). $faltanCap.",
+                            "Jefe, toca arrancar $q$c: vale $w% y $faltan.",
+                        ),
+                        today, "START_TODAY",
+                    ),
+                    t.title,
+                ),
+            )
+        }
+
+        // 5c. Fecha por confirmar (solo se sabe la semana).
+        pending.firstOrNull { it.dateEstimated && !it.due.isBefore(today) && !it.due.isAfter(today.plusDays(14)) }
+            ?.let { t ->
+                val q = "«${t.title}»"
+                val c = t.courseShort?.let { " de $it" }.orEmpty()
+                val rel = when (val d = ChronoUnit.DAYS.between(today, t.due)) {
+                    0L -> "hoy"
+                    1L -> "mañana"
+                    2L -> "pasado mañana"
+                    in 3L..6L -> "en $d días"
+                    in 7L..10L -> "en una semana"
+                    else -> "en 2 semanas"
+                }
+                out.add(
+                    CentiMessage(
+                        "DATE_TBC",
+                        pick(
+                            listOf(
+                                "$q$c es $rel y solo sé la semana. Confirma la fecha exacta con el profe y cámbiala aquí.",
+                                "Ojo: de $q$c solo sé la semana ($rel). Pregúntale al profe el día y lo confirmas aquí.",
+                            ),
+                            today, "DATE_TBC",
+                        ),
+                        t.title,
+                        eventId = t.id,
+                        action = BubbleAction.OPEN_EVENT,
+                    ),
+                )
+            }
+
+        // 5d. Semana pesada.
+        val cs = ctx.cycleStartEpochDay
+        val cw = ctx.cycleWeeks
+        if (cs != null && cw != null) {
+            val load = pending.mapNotNull { t ->
+                val w = t.weightPercent
+                if (t.type.isAcademic && w != null) LoadTask(t.type, t.due, w) else null
+            }
+            HeavyWeek.upcoming(load, cs, cw, today)?.let { wl ->
+                val w = wl.totalText
+                out.add(
+                    CentiMessage(
+                        "HEAVY_WEEK",
+                        pick(
+                            listOf(
+                                "La semana ${wl.week} viene pesada: ${wl.description} que suman $w%. Ve adelantando.",
+                                "Se viene la semana ${wl.week} cargada: ${wl.description} ($w% en total). Mejor adelantar.",
+                            ),
+                            today, "HEAVY_WEEK",
+                        ),
+                        "semana ${wl.week}",
+                    ),
+                )
+            }
         }
 
         // 6. Examen de peso alto en la próxima semana.
