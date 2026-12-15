@@ -12,7 +12,10 @@ import io.github.andru1001.centi.academic.DateChange
 import io.github.andru1001.centi.academic.EstimateTarget
 import io.github.andru1001.centi.academic.EstimatedDates
 import io.github.andru1001.centi.academic.SessionSlot
+import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMessages
+import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.SimEval
 import android.net.Uri
 import io.github.andru1001.centi.data.Attachment
 import io.github.andru1001.centi.data.AttachmentKind
@@ -27,6 +30,8 @@ import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.files.AttachmentStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -52,6 +57,21 @@ data class CourseDetailUi(
     val sessions: List<ClassSession> = emptyList(),
     /** Fechas estimadas pendientes que cambiarían con el horario actual. */
     val recompute: List<DateChange> = emptyList(),
+    /** (nota redondeada, créditos) de los demás cursos del ciclo con nota final; para el promedio simulado. */
+    val otherFinals: List<Pair<Int, Int>> = emptyList(),
+    /** Simulación "¿y si saco…?" activa; null si no. Nada de esto se guarda. */
+    val simulation: SimulationUi? = null,
+)
+
+/** Estado derivado de la simulación. `texts` y `errors` van por id de evaluación. */
+data class SimulationUi(
+    val grades: CourseGrades,
+    /** Promedio ponderado del ciclo con la nota simulada de este curso; null si no hay ninguna nota final. */
+    val average: Double?,
+    /** Evaluaciones sin nota real ni simulada. */
+    val missing: Int,
+    val texts: Map<Long, String>,
+    val errors: Set<Long>,
 )
 
 class CourseDetailViewModel(
@@ -61,7 +81,10 @@ class CourseDetailViewModel(
     private val store: AttachmentStore,
 ) : ViewModel() {
 
-    val ui: StateFlow<CourseDetailUi> = combine(
+    private val simulating = MutableStateFlow(false)
+    private val simTexts = MutableStateFlow<Map<Long, String>>(emptyMap())
+
+    private val base: Flow<CourseDetailUi> = combine(
         courseRepository.observeAllCourses(),
         courseRepository.observeCycles(),
         eventRepository.observeAll(),
@@ -100,9 +123,46 @@ class CourseDetailViewModel(
                 syllabus = attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
                 sessions = sessions,
                 recompute = recompute,
+                otherFinals = courses.filter { it.cycleId == course.cycleId && it.id != course.id }
+                    .mapNotNull { c -> gradesOf(evaluationsOf(c.id, events)).rounded?.let { it to c.credits } },
+            )
+        }
+    }
+
+    val ui: StateFlow<CourseDetailUi> = combine(base, simulating, simTexts) { state, on, texts ->
+        val course = state.course
+        if (!on || course == null) {
+            state
+        } else {
+            val parsed = texts.mapValues { GradeInput.parse(it.value) }
+            val errors = texts.filter { it.value.isNotBlank() && parsed[it.key] == null }.keys
+            val sim = GradeSimulation.course(
+                state.evaluations.map { SimEval(it.id, it.value ?: 0.0, it.grade, parsed[it.id]) },
+            )
+            state.copy(
+                simulation = SimulationUi(
+                    grades = sim,
+                    average = GradeSimulation.cycleAverage(state.otherFinals, sim.rounded, course.credits),
+                    missing = state.evaluations.count { it.grade == null && parsed[it.id] == null },
+                    texts = texts,
+                    errors = errors,
+                ),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseDetailUi())
+
+    fun setSimulating(on: Boolean) {
+        simulating.value = on
+        if (!on) simTexts.value = emptyMap()
+    }
+
+    fun setSim(id: Long, text: String) {
+        simTexts.value = simTexts.value + (id to text)
+    }
+
+    fun clearSim() {
+        simTexts.value = emptyMap()
+    }
 
     /** Adjunta (o reemplaza) el PDF del sílabo. */
     fun attachSyllabus(uri: Uri, onError: (String) -> Unit) {

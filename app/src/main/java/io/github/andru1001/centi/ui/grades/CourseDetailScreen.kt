@@ -5,6 +5,7 @@ package io.github.andru1001.centi.ui.grades
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,7 +55,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +78,8 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMath
+import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.SimEval
 import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
@@ -156,7 +165,16 @@ fun CourseDetailScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Summary(ui, accent)
+                val sim = ui.simulation
+                if (sim == null) Summary(ui, accent) else SimulationCard(ui, sim, onClear = viewModel::clearSim, onExit = { viewModel.setSimulating(false) })
+            }
+            item {
+                FilterChip(
+                    selected = ui.simulation != null,
+                    onClick = { viewModel.setSimulating(ui.simulation == null) },
+                    label = { Text(stringResource(R.string.sim_chip)) },
+                    enabled = ui.evaluations.isNotEmpty(),
+                )
             }
             item {
                 CourseScheduleSection(
@@ -226,6 +244,10 @@ fun CourseDetailScreen(
                     onOpen = { onEditEvent(event.id) },
                     onWeight = { viewModel.setWeight(event, it) },
                     onGrade = { viewModel.setGrade(event, it) },
+                    simulating = ui.simulation != null,
+                    simText = ui.simulation?.texts?.get(event.id).orEmpty(),
+                    simError = ui.simulation?.errors?.contains(event.id) == true,
+                    onSim = { viewModel.setSim(event.id, it) },
                 )
                 HorizontalDivider()
             }
@@ -379,6 +401,69 @@ private fun Summary(ui: CourseDetailUi, accent: androidx.compose.ui.graphics.Col
     }
 }
 
+/** Tarjeta "Simulación": borde punteado, etiqueta y resultados hipotéticos. No guarda nada. */
+@Composable
+private fun SimulationCard(ui: CourseDetailUi, sim: SimulationUi, onClear: () -> Unit, onExit: () -> Unit) {
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val density = LocalDensity.current
+    val g = sim.grades
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+            .drawBehind {
+                val stroke = with(density) { 1.5.dp.toPx() }
+                drawRoundRect(
+                    color = tertiary,
+                    cornerRadius = CornerRadius(18.dp.toPx()),
+                    style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
+                )
+            }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            stringResource(R.string.sim_label),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+        Text(ui.course?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        val final = g.final
+        val rounded = g.rounded
+        if (final != null && rounded != null) {
+            val passed = g.passed == true
+            Text(
+                stringResource(
+                    R.string.sim_final, GradeMath.format2(final), rounded,
+                    stringResource(if (passed) R.string.sim_passed else R.string.sim_failed),
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (passed) tertiary else MaterialTheme.colorScheme.error,
+            )
+        } else {
+            Text(stringResource(R.string.sim_missing), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            stringResource(R.string.sim_average, sim.average?.let { GradeMath.format2(it) } ?: "—"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(R.string.sim_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onClear) { Text(stringResource(R.string.sim_clear)) }
+            TextButton(onClick = onExit) { Text(stringResource(R.string.sim_exit)) }
+        }
+    }
+}
+
 /** Campo numérico compacto: guarda con Done o al perder el foco; marca error si el texto no vale. */
 @Composable
 private fun InlineNumberField(
@@ -435,9 +520,17 @@ private fun EvaluationRow(
     onOpen: () -> Unit,
     onWeight: (Double) -> Unit,
     onGrade: (Double?) -> Unit,
+    simulating: Boolean = false,
+    simText: String = "",
+    simError: Boolean = false,
+    onSim: (String) -> Unit = {},
 ) {
+    val simRow = simulating && event.grade == null
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (simRow) Modifier.background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f), RoundedCornerShape(10.dp)) else Modifier)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -464,22 +557,60 @@ private fun EvaluationRow(
                 )
             }
         }
-        InlineNumberField(
-            initial = ValueFormats.number(event.value ?: 0.0),
-            suffix = "%",
-            placeholder = null,
-            validate = { parseWeight(it) != null },
-            onCommit = { text -> parseWeight(text)?.let(onWeight) },
-            description = "Peso",
-        )
-        InlineNumberField(
-            initial = event.grade?.let { ValueFormats.number(it) } ?: "",
-            suffix = null,
-            placeholder = "—",
-            validate = { it.isBlank() || GradeInput.parse(it) != null },
-            onCommit = { text -> onGrade(if (text.isBlank()) null else GradeInput.parse(text)) },
-            description = "Nota",
-        )
+        if (simulating) {
+            // Mientras dura la simulación, pesos y notas reales son de solo lectura.
+            Text(
+                "${ValueFormats.number(event.value ?: 0.0)}%",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            if (event.grade != null) {
+                Text(
+                    ValueFormats.number(event.grade),
+                    modifier = Modifier.width(84.dp).padding(start = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            } else {
+                val tertiary = MaterialTheme.colorScheme.tertiary
+                val simDescription = stringResource(R.string.sim_field_desc)
+                OutlinedTextField(
+                    value = simText,
+                    onValueChange = onSim,
+                    isError = simError,
+                    singleLine = true,
+                    prefix = { Text("≈", color = tertiary) },
+                    placeholder = { Text("¿?") },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = tertiary,
+                        unfocusedBorderColor = tertiary.copy(alpha = 0.6f),
+                        cursorColor = tertiary,
+                        focusedTextColor = tertiary,
+                        unfocusedTextColor = tertiary,
+                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    modifier = Modifier.width(96.dp).semantics { contentDescription = simDescription },
+                )
+            }
+        } else {
+            InlineNumberField(
+                initial = ValueFormats.number(event.value ?: 0.0),
+                suffix = "%",
+                placeholder = null,
+                validate = { parseWeight(it) != null },
+                onCommit = { text -> parseWeight(text)?.let(onWeight) },
+                description = "Peso",
+            )
+            InlineNumberField(
+                initial = event.grade?.let { ValueFormats.number(it) } ?: "",
+                suffix = null,
+                placeholder = "—",
+                validate = { it.isBlank() || GradeInput.parse(it) != null },
+                onCommit = { text -> onGrade(if (text.isBlank()) null else GradeInput.parse(text)) },
+                description = "Nota",
+            )
+        }
     }
 }
 
@@ -606,3 +737,21 @@ private fun RowsPreview() { CentiTheme { PreviewRows() } }
 @Preview(showBackground = true, backgroundColor = 0xFF141218)
 @Composable
 private fun RowsDarkPreview() { CentiTheme(darkTheme = true) { PreviewRows() } }
+
+@Composable
+private fun PreviewSimulation() {
+    val grades = GradeSimulation.course(listOf(SimEval(1, 40.0, 12.0, null), SimEval(2, 60.0, null, 15.0)))
+    val sim = SimulationUi(grades, 14.5, 0, mapOf(2L to "15"), emptySet())
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SimulationCard(CourseDetailUi(loaded = true), sim, {}, {})
+        EvaluationRow(previewEvent(2, EventType.EE, "Examen final", 60.0, null, false), 12, {}, {}, {}, true, "15", false, {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SimulationPreview() { CentiTheme { PreviewSimulation() } }
+
+@Preview(showBackground = true, backgroundColor = 0xFF141218)
+@Composable
+private fun SimulationDarkPreview() { CentiTheme(darkTheme = true) { PreviewSimulation() } }

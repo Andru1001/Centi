@@ -88,6 +88,7 @@ import io.github.andru1001.centi.ui.components.rememberPermissionsMissing
 import io.github.andru1001.centi.ui.tasks.TasksViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.min
@@ -192,12 +193,16 @@ fun DeckScreen(
                     type = it.type,
                     due = it.dueDate,
                     weightPercent = if (it.valueKind == ValueKind.PERCENT) it.value else null,
+                    dateEstimated = it.dateEstimated,
+                    createdOn = Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate(),
                     stepsTotal = ui.subtaskProgress[it.id]?.total ?: 0,
                     stepsDone = ui.subtaskProgress[it.id]?.done ?: 0,
                 )
             },
             justCompletedCount = celebration?.doneAfter,
             risks = ui.risks,
+            cycleStartEpochDay = ui.cycle?.startEpochDay,
+            cycleWeeks = ui.cycle?.weeks,
         )
     }
     LaunchedEffect(celebration?.eventId) { tapIndex = 0 }

@@ -14,17 +14,53 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.DateFormats
+import io.github.andru1001.centi.util.ValueFormats
 import io.github.andru1001.centi.util.valueLabel
 
 class NotificationHelper(private val context: Context) {
 
-    fun createChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.channel_name),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply { description = context.getString(R.string.channel_description) }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    fun createChannels() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.channel_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { description = context.getString(R.string.channel_description) },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_START_ID,
+                context.getString(R.string.channel_start_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply { description = context.getString(R.string.channel_start_description) },
+        )
+    }
+
+    /** "Hoy es buen día para empezar": aviso de trabajos (nunca de clases). */
+    @SuppressLint("MissingPermission")
+    fun showStart(event: Event, course: Course?) {
+        val requestCode = requestCode(event.id, START_CODE)
+        val weight = event.value?.let { " (${ValueFormats.number(it)}%)" }.orEmpty()
+        val text = context.getString(R.string.notif_start_text, event.title, course?.name ?: context.getString(R.string.notif_start_course_fallback)) + weight
+        val openIntent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(MainActivity.EXTRA_EVENT_ID, event.id)
+        val contentPi = PendingIntent.getActivity(
+            context, requestCode, openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_START_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notif_start_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(contentPi)
+            .build()
+        NotificationManagerCompat.from(context).notify(requestCode, notification)
     }
 
     @SuppressLint("MissingPermission")
@@ -90,6 +126,8 @@ class NotificationHelper(private val context: Context) {
 
     companion object {
         const val CHANNEL_ID = "recordatorios"
+        const val CHANNEL_START_ID = "empezar"
+        const val START_CODE = 5
         const val TEST_REQUEST_CODE = Int.MAX_VALUE
 
         fun requestCode(eventId: Long, offset: Int): Int = (eventId * 10 + offset).toInt()

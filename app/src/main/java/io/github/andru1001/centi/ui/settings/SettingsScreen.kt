@@ -194,7 +194,9 @@ private fun ThemeCard(viewModel: SettingsViewModel) {
 @Composable
 private fun RemindersCard(viewModel: SettingsViewModel) {
     val weighted by viewModel.weightedReminders.collectAsStateWithLifecycle()
+    val nudges by viewModel.startNudges.collectAsStateWithLifecycle()
     Card(modifier = Modifier.fillMaxWidth()) {
+      Column {
         Row(
             Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -206,6 +208,18 @@ private fun RemindersCard(viewModel: SettingsViewModel) {
             }
             Switch(checked = weighted, onCheckedChange = viewModel::setWeightedReminders)
         }
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.start_nudges_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.start_nudges_help), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = nudges, onCheckedChange = viewModel::setStartNudges)
+        }
+      }
     }
 }
 

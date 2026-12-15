@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        if (action != ACTION_REMIND && action != ACTION_MARK_DONE) return
+        if (action != ACTION_REMIND && action != ACTION_MARK_DONE && action != ACTION_START) return
         val container = (context.applicationContext as CentiApp).container
         val eventId = intent.getLongExtra(MainActivity.EXTRA_EVENT_ID, -1L)
         val offset = intent.getIntExtra(EXTRA_OFFSET, 1)
@@ -31,6 +31,14 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         }
                     }
+                    ACTION_START -> {
+                        if (!Permissions.notificationsEnabled(context)) return@launch
+                        val event = container.repository.getById(eventId)
+                        if (event != null && !event.isDone) {
+                            val course = event.courseId?.let { container.courseRepository.getCourse(it) }
+                            container.notificationHelper.showStart(event, course)
+                        }
+                    }
                     ACTION_MARK_DONE -> container.repository.markDoneById(eventId)
                 }
             } finally {
@@ -41,6 +49,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_REMIND = "io.github.andru1001.centi.action.REMIND"
+        const val ACTION_START = "io.github.andru1001.centi.action.START"
         const val ACTION_MARK_DONE = "io.github.andru1001.centi.action.MARK_DONE"
         const val EXTRA_OFFSET = "offset"
         const val TEST_EVENT_ID = -1L

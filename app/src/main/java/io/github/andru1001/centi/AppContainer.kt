@@ -34,7 +34,11 @@ class AppContainer(context: Context) {
     val settings = AppSettings(appContext)
 
     val notificationHelper = NotificationHelper(appContext)
-    val reminderScheduler = ReminderScheduler(appContext, notificationHelper) { settings.weightedReminders.value }
+    val reminderScheduler = ReminderScheduler(
+        appContext, notificationHelper,
+        weighted = { settings.weightedReminders.value },
+        startNudges = { settings.startNudges.value },
+    )
     val attachmentStore = AttachmentStore(appContext)
     val repository = EventRepository(
         database, eventDao, database.subtaskDao(), database.attachmentDao(), attachmentStore, reminderScheduler,
@@ -50,6 +54,11 @@ class AppContainer(context: Context) {
     }
 
     /** Cambia el ajuste y reprograma los avisos con las nuevas reglas. */
+    fun setStartNudges(value: Boolean) {
+        settings.setStartNudges(value)
+        applicationScope.launch { repository.rescheduleAll() }
+    }
+
     fun setWeightedReminders(value: Boolean) {
         settings.setWeightedReminders(value)
         applicationScope.launch { repository.rescheduleAll() }

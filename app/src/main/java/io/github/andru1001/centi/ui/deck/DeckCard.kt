@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.academic.CycleMath
+import io.github.andru1001.centi.academic.StartPlan
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
@@ -171,6 +172,21 @@ fun DeckCardFace(
                             modifier = if (onConfirmCoords != null) Modifier.onGloballyPositioned { onConfirmCoords(it) } else Modifier,
                         )
                     }
+                    val startNow = event.type.isAcademic && !event.isDone && event.valueKind == ValueKind.PERCENT &&
+                        StartPlan.inWindow(event.dueDate, event.value, today)
+                    if (startNow || (steps != null && steps.total > 0)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (startNow) {
+                        Text(
+                            text = stringResource(R.string.start_today_chip),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (centi.dark) Color(0xFF1D1B20) else Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(accent)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                     if (steps != null && steps.total > 0) {
                         Text(
                             text = stringResource(R.string.steps_progress_chip, steps.done, steps.total),
@@ -181,6 +197,7 @@ fun DeckCardFace(
                                 .border(1.dp, if (steps.done == steps.total) accent else MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
+                    }
                     }
                     BasicText(
                         text = DateFormats.relativeDue(event.dueDate, today),

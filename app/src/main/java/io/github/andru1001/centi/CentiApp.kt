@@ -11,7 +11,7 @@ class CentiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        container.notificationHelper.createChannel()
+        container.notificationHelper.createChannels()
         // Idempotente: cubre forzar detención o que el sistema mate la app.
         container.applicationScope.launch { container.repository.rescheduleAll() }
         container.applicationScope.launch(Dispatchers.IO) { container.sweepAttachments() }

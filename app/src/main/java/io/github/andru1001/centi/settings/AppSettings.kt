@@ -20,6 +20,9 @@ class AppSettings(context: Context) {
     private val _weightedReminders = MutableStateFlow(prefs.getBoolean(KEY_WEIGHTED, true))
     val weightedReminders: StateFlow<Boolean> = _weightedReminders
 
+    private val _startNudges = MutableStateFlow(prefs.getBoolean(KEY_START_NUDGES, true))
+    val startNudges: StateFlow<Boolean> = _startNudges
+
     private val _centiHiddenUntil = MutableStateFlow(
         if (prefs.contains(KEY_HIDDEN)) prefs.getLong(KEY_HIDDEN, 0L) else null,
     )
@@ -40,6 +43,11 @@ class AppSettings(context: Context) {
         _weightedReminders.value = value
     }
 
+    fun setStartNudges(value: Boolean) {
+        prefs.edit().putBoolean(KEY_START_NUDGES, value).apply()
+        _startNudges.value = value
+    }
+
     fun setCentiHiddenUntil(epochDay: Long?) {
         prefs.edit().apply {
             if (epochDay == null) remove(KEY_HIDDEN) else putLong(KEY_HIDDEN, epochDay)
@@ -50,6 +58,7 @@ class AppSettings(context: Context) {
     private companion object {
         const val KEY_THEME = "themeMode"
         const val KEY_WEIGHTED = "weightedReminders"
+        const val KEY_START_NUDGES = "startNudges"
         const val KEY_HIDDEN = "centiHiddenUntilEpochDay"
         const val KEY_OLD_CYCLE_START = "cycleStartEpochDay"
     }

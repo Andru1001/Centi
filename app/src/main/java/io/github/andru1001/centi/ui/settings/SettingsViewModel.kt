@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val themeMode: StateFlow<ThemeMode> = container.settings.themeMode
+    val startNudges: StateFlow<Boolean> = container.settings.startNudges
     val weightedReminders: StateFlow<Boolean> = container.settings.weightedReminders
 
     val cycles: StateFlow<List<Cycle>> = container.courseRepository.observeCycles()
@@ -23,6 +24,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setThemeMode(mode: ThemeMode) = container.settings.setThemeMode(mode)
 
+    fun setStartNudges(value: Boolean) = container.setStartNudges(value)
     fun setWeightedReminders(value: Boolean) = container.setWeightedReminders(value)
 
     fun setCurrent(id: Long) {
