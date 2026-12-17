@@ -130,14 +130,14 @@ fun EditEventScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showCourseDialog by remember { mutableStateOf(false) }
     var photoLaunched by rememberSaveable { mutableStateOf(false) }
-    // Desde el menú "Desde foto o PDF": abre el selector de foto una sola vez.
+
     LaunchedEffect(Unit) {
         if (viewModel.isNew && viewModel.pickMode == "photo" && !photoLaunched) {
             photoLaunched = true
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
-    // La tarea pudo completarse (y borrarse) desde la notificación.
+
     LaunchedEffect(state.notFound) { if (state.notFound) onClose() }
 
     Scaffold(
@@ -261,7 +261,6 @@ fun EditEventScreen(
                 },
             )
 
-            // Selector de curso (ciclo actual + el curso ya asignado, aunque sea de otro ciclo).
             var courseMenu by remember { mutableStateOf(false) }
             val selectable = courses.filter { it.cycleId == currentCycle?.id || it.id == state.courseId }
             val selectedCourse = courses.firstOrNull { it.id == state.courseId }
@@ -365,7 +364,6 @@ fun EditEventScreen(
                 }
             }
 
-            // Fechas sugeridas: las del texto y las derivadas de "Semana N" del ciclo actual.
             val dateChips = buildList {
                 suggestions.dates.take(3).forEach { date ->
                     add(ChipItem(DateFormats.chipDate(date), state.date == date) { viewModel.setDate(date) })
@@ -568,7 +566,7 @@ fun EditEventScreen(
     }
 
     if (showDatePicker) {
-        // selectedDateMillis es medianoche UTC.
+
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = state.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )

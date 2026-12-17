@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Centi</string>
 
-
     <string name="channel_name">Recordatorios</string>
     <string name="channel_description">Avisos antes de cada tarea según su peso</string>
     <string name="notif_in_days">En %1$d días: %2$s</string>
@@ -139,8 +138,6 @@
     <string name="rule_friday">Viernes · %1$s</string>
     <string name="done_on">Hecha el %1$s</string>
     <string name="mark_pending">Marcar como pendiente</string>
-
-    <!-- Pasos (subtareas) -->
     <string name="steps_title">Pasos</string>
     <string name="steps_progress">%1$d/%2$d</string>
     <string name="steps_progress_chip">✓ %1$d/%2$d pasos</string>
@@ -157,8 +154,6 @@
     <string name="steps_suggest_chip">+ %1$s</string>
     <string name="steps_suggest_chip_points">+ %1$s · %2$s p.</string>
     <string name="steps_points">%1$s p.</string>
-
-    <!-- Archivos adjuntos -->
     <string name="files_title">Archivos</string>
     <string name="files_attach">Adjuntar PDF o imagen</string>
     <string name="files_remove">Quitar</string>
@@ -167,7 +162,6 @@
     <string name="syllabus_title">Sílabo</string>
     <string name="syllabus_remove">Quitar sílabo</string>
     <string name="tasks_created_no_pdf">%1$s · no pude guardar el PDF</string>
-    <!-- Horario -->
     <string name="fab_schedule">Importar horario (captura)</string>
     <string name="schedule_title">Horario</string>
     <string name="schedule_empty">Sin clases. El horario solo sirve para estimar las fechas de las tareas; no genera avisos.</string>

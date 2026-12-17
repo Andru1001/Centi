@@ -16,7 +16,7 @@ class GradeMessagesTest {
 
     @Test
     fun needed() {
-        // 40 % con 12 -> 4,8; (10,5 - 4,8) / 0,6 = 9,5
+
         val line = GradeMessages.courseLine(g(40.0 to 12.0, 60.0 to null), 1)
         assertEquals("40% evaluado · necesitas 9,5 en lo que falta para aprobar", line.text)
         assertEquals("9,5", line.bold)

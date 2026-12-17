@@ -7,7 +7,6 @@ import java.time.DateTimeException
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-/** Extrae título, tipo, materia, fechas y horas de texto OCR. Kotlin puro (sin Android). */
 object SuggestionParser {
     const val MAX = 3
 
@@ -21,7 +20,6 @@ object SuggestionParser {
         if (cleaned.isEmpty()) return Suggestions.EMPTY
         val norms = cleaned.map { normalize(it.text) }
 
-        // Las fechas de líneas con "fecha/entrega/vence..." van primero.
         val order = cleaned.indices.sortedBy { if (DEADLINE_WORDS.containsMatchIn(norms[it])) 0 else 1 }
         val dates = order
             .flatMap { findDates(norms[it], today) }
@@ -52,9 +50,6 @@ object SuggestionParser {
         return if (result.isEmpty) Suggestions.EMPTY else result
     }
 
-    // ---------------------------------------------------------------- normalización
-
-    /** Minúsculas y sin diacríticos, carácter a carácter: conserva la longitud del original. */
     internal fun normalize(s: String): String = buildString(s.length) {
         for (c in s) {
             val decomposed = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)
@@ -64,8 +59,6 @@ object SuggestionParser {
 
     private val WHITESPACE = Regex("\\s+")
     private val DEADLINE_WORDS = Regex("fecha|entrega|vence|limite|hasta|deadline")
-
-    // ---------------------------------------------------------------- fechas
 
     private val WEEKDAYS = mapOf(
         "lunes" to DayOfWeek.MONDAY,
@@ -101,7 +94,6 @@ object SuggestionParser {
     private val DATE_TOMORROW = Regex("\\bmanana\\b")
     private val DATE_NEXT_WEEKDAY = Regex("\\b(?:el|este|proximo)\\s+($WEEKDAY_ALT)\\b")
 
-    /** Fechas de una línea ya normalizada, en orden de aparición. */
     private fun findDates(norm: String, today: LocalDate): List<LocalDate> {
         val found = mutableListOf<Pair<Int, LocalDate>>()
         val consumed = mutableListOf<IntRange>()
@@ -116,7 +108,7 @@ object SuggestionParser {
             if (!free(m.range)) continue
             val year = yearOf(m.groupValues[3])
             if (m.groupValues[3].isNotEmpty() && year == null) continue
-            consumed += m.range // una numérica inválida (32/13) tampoco debe reinterpretarse
+            consumed += m.range
             add(m.range, resolve(m.groupValues[1].toInt(), m.groupValues[2].toInt(), year, today))
         }
         for (m in DATE_DOTTED.findAll(norm)) {
@@ -143,7 +135,7 @@ object SuggestionParser {
         }
         for (m in DATE_TOMORROW.findAll(norm)) {
             if (!free(m.range)) continue
-            // "de la mañana" / "la mañana" es parte del día, no "mañana" = día siguiente.
+
             if (norm.substring(0, m.range.first).endsWith("la ")) continue
             add(m.range, today.plusDays(1))
         }
@@ -163,7 +155,6 @@ object SuggestionParser {
         else -> null
     }
 
-    /** Sin año: este año, salvo que quede a más de 14 días en el pasado (entonces el siguiente). */
     private fun resolve(day: Int, month: Int, year: Int?, today: LocalDate): LocalDate? = try {
         if (year != null) {
             LocalDate.of(year, month, day)
@@ -175,7 +166,6 @@ object SuggestionParser {
         null
     }
 
-    /** Primera fecha >= hoy (hasta 12 meses) con ese día del mes y de la semana; si no, la siguiente con ese día del mes. */
     private fun weekdayWithNumber(dow: DayOfWeek, dayOfMonth: Int, today: LocalDate): LocalDate? {
         if (dayOfMonth !in 1..31) return null
         for (i in 0..366) {
@@ -188,8 +178,6 @@ object SuggestionParser {
         }
         return null
     }
-
-    // ---------------------------------------------------------------- horas
 
     private const val MERIDIEM = "a\\.?\\s?m\\.?|p\\.?\\s?m\\.?"
     private const val NOT_PART_OF_NUMBER = "(?<![\\d:.])"
@@ -210,7 +198,6 @@ object SuggestionParser {
         return h * 60 + minute
     }
 
-    /** Minutos del día de una línea ya normalizada, en orden de aparición. */
     private fun findTimes(norm: String): List<Int> {
         val found = mutableListOf<Pair<Int, Int>>()
         val consumed = mutableListOf<IntRange>()
@@ -253,8 +240,6 @@ object SuggestionParser {
         return found.sortedBy { it.first }.map { it.second }
     }
 
-    // ---------------------------------------------------------------- tipo
-
     private fun words(vararg alternatives: String): List<Regex> =
         alternatives.map { Regex("\\b(?:$it)\\b") }
 
@@ -267,7 +252,7 @@ object SuggestionParser {
     private val TA_WORDS = words(
         "tareas?", "entregas?", "trabajos?", "informes?", "proyectos?", "ensayos?", "monografias?",
     )
-    private val TA_ABBREVIATION = Regex("\\bTA\\s?\\d*\\b") // distingue mayúsculas: sobre el original
+    private val TA_ABBREVIATION = Regex("\\bTA\\s?\\d*\\b")
     private val CONGRESO_WORDS = words(
         "congresos?", "conferencias?", "seminarios?", "simposios?", "jornadas?", "webinars?",
     )
@@ -317,8 +302,6 @@ object SuggestionParser {
         (EE_WORDS + PR_WORDS + TA_WORDS + CONGRESO_WORDS + CHARLA_WORDS + TALLER_WORDS)
             .any { it.containsMatchIn(norm) }
 
-    // ---------------------------------------------------------------- materia
-
     private val SUBJECT_LABEL = Regex("\\b(?:curso|asignatura|materia|catedra)\\s*[:\\-\\u2013]\\s*(.+)")
 
     private fun findSubjects(lines: List<OcrLine>, norms: List<String>): List<String> =
@@ -330,8 +313,6 @@ object SuggestionParser {
                 .ifEmpty { null }
                 ?.let { if (isShouting(it)) sentenceCase(it) else it }
         }.distinct().take(MAX)
-
-    // ---------------------------------------------------------------- semanas y valores
 
     private val WEEK = Regex("\\bsemana\\s+(\\d{1,2})\\b")
     private const val NUMBER = "(\\d{1,3}(?:[.,]\\d+)?)"
@@ -364,8 +345,6 @@ object SuggestionParser {
         return found.sortedBy { it.first }.map { it.second }
     }
 
-    // ---------------------------------------------------------------- título
-
     private val NON_TITLE_START = Regex("^(?:curso|asignatura|materia|periodo|fecha|hora|docente|profesor|aula)\\b")
     private val DATE_TIME_NOISE = listOf(
         DATE_NUMERIC, DATE_DOTTED, DATE_TEXT_MONTH, DATE_WEEKDAY_NUMBER, DATE_DAY_AFTER_TOMORROW,
@@ -394,7 +373,6 @@ object SuggestionParser {
 
     private class TitleLine(val text: String, val norm: String, val height: Float, val deliverable: Boolean)
 
-    /** Quita de [text] los fragmentos que [norm] reconoce con [regexes] (misma longitud en ambos). */
     private fun stripMatches(text: String, norm: String, regexes: List<Regex>): String {
         val cut = BooleanArray(text.length)
         for (r in regexes) for (m in r.findAll(norm)) for (k in m.range) cut[k] = true
@@ -417,7 +395,7 @@ object SuggestionParser {
                     DATE_NUMERIC.containsMatchIn(bodyNorm) || DATE_TEXT_MONTH.containsMatchIn(bodyNorm) ||
                     DEADLINE_WORDS.containsMatchIn(bodyNorm)
                 if (marked) {
-                    // Entregable: título sin la parte de semana/fecha/porcentaje.
+
                     val t = stripMatches(body, normalize(body), DELIVERABLE_NOISE)
                     TitleLine(t, normalize(t), lines[i].height, true)
                 } else {
@@ -463,20 +441,14 @@ object SuggestionParser {
         val ranked = scored
             .sortedWith(compareByDescending<Triple<TitleLine, Int, Int>> { it.second }.thenBy { it.third })
             .map { (l, _, _) -> if (isShouting(l.text)) sentenceCase(l.text) else l.text }
-        // Título principal, luego entregables, luego el resto.
+
         return (ranked.take(1) + deliverables + ranked.drop(1)).distinct().take(MAX)
     }
-
-    // ---------------------------------------------------------------- subtareas
 
     private const val MAX_SUBTASKS = 8
     private val POINTS_TRAILER = Regex("^[)\\s.,;]*$")
     private val NOT_STEP_TITLE = Regex("^(?:total|nota|puntaje|puntos)\\b")
 
-    /**
-     * Líneas "Póster 8 p." seguidas bajo un entregable (o al menos dos seguidas) se proponen como pasos.
-     * Una línea que no es de puntos cierra la racha y, si parece un título, pasa a ser el entregable padre.
-     */
     internal fun findSubtasks(lines: List<OcrLine>, norms: List<String>): List<SubtaskSuggestion> {
         val out = ArrayList<SubtaskSuggestion>()
         var parent: String? = null

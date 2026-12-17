@@ -5,7 +5,6 @@ import android.net.Uri
 import io.github.andru1001.centi.ocr.PdfLoader
 import io.github.andru1001.centi.ocr.TextRecognizerHelper
 
-/** PDF escaneado: renderiza cada página y reconoce palabras con ML Kit; mismo algoritmo después. */
 object OcrTokenExtractor {
     suspend fun extract(context: Context, uri: Uri): List<PdfToken> {
         val recognizer = TextRecognizerHelper()

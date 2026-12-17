@@ -22,7 +22,6 @@ import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 
-/** Paleta de 8 colores de curso: círculos de 32 dp con anillo de 3 dp en el seleccionado. */
 @Composable
 fun ColorPicker(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val dark = LocalCentiColors.current.dark

@@ -3,7 +3,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 parts=pickle.load(open("parts.pkl","rb"))
 eye=np.load("eye.npy")
-X0,Y0,W,H=230,300,560,440   # crop region in 1024 space
+X0,Y0,W,H=230,300,560,440
 PAD=60
 def sprite(mask):
     ys,xs=np.nonzero(mask)
@@ -11,7 +11,7 @@ def sprite(mask):
     sub=mask[y0:y1,x0:x1]
     im=Image.fromarray((sub*255).astype(np.uint8),"L")
     return im,(x0,y0)
-# build part list
+
 segs=[]
 for r,body,apps in parts:
     body=body.copy(); legs=[]
@@ -31,7 +31,7 @@ def rot_paste(canvas,spr,origin,pivot,angle,dx,dy):
     canvas.paste(255,(int(round(ox+dx-X0)),int(round(oy+dy-Y0))),r)
 
 def xform(pt,c,ang,dx,dy):
-    a=math.radians(-ang)  # PIL rotate is counter-clockwise in image coords
+    a=math.radians(-ang)
     x,y=pt[0]-c[0],pt[1]-c[1]
     return (c[0]+x*math.cos(a)-y*math.sin(a)+dx, c[1]+x*math.sin(a)+y*math.cos(a)+dy)
 
@@ -48,7 +48,7 @@ def frame(mode,t):
         elif mode=="walk":
             ph=2*w-r*0.7; dy=7*math.sin(ph); ang=3*math.cos(ph); leg=16*math.sin(4*w+r*math.pi); ant=10*math.sin(4*w)
         elif mode=="happy":
-            # two hops; each hop takes half the loop
+
             h=(t*2)%1.0
             hop=-60*math.sin(math.pi*min(h/0.7,1)) if h<0.7 else 0
             delay=r*0.012
@@ -63,14 +63,14 @@ def frame(mode,t):
             s_dx=shake
         dx = s_dx if mode=="angry" else 0
         s["state"]=(dx,dy,ang,leg,ant)
-    # legs / antennae first
+
     for s in segs:
         dx,dy,ang,leg,ant=s["state"]
         for i,(spr,attach) in enumerate(s["legs"]):
             a2=(ant if s["r"]==0 else leg*(1 if i%2==0 else -1))
             if s["r"]==0 and i==1: a2=-ant*0.8
             p=xform(attach,s["c"],ang,dx,dy)
-            # move sprite so its attach follows body, then rotate about attach
+
             im,(ox,oy)=spr
             shifted=(im,(ox+p[0]-attach[0],oy+p[1]-attach[1]))
             rot_paste(can,shifted,(0,0),p,ang+a2,0,0) if False else None
@@ -80,7 +80,7 @@ def frame(mode,t):
     for s in segs:
         dx,dy,ang,leg,ant=s["state"]
         rot_paste(can,s["body"],None,s["c"],ang,dx,dy)
-    # eye
+
     hs=segs[0]; dx,dy,ang,_,_=hs["state"]
     e=xform((ex,ey),hs["c"],ang,dx,dy)
     d=ImageDraw.Draw(can); cx,cy=e[0]-X0,e[1]-Y0
@@ -89,7 +89,7 @@ def frame(mode,t):
     else:
         d.ellipse((cx-eyer,cy-eyer,cx+eyer,cy+eyer),fill=0)
     if angry:
-        # angry brow over eye + anger mark
+
         d.line((cx-eyer*2.2,cy-eyer*2.6,cx+eyer*1.6,cy-eyer*1.2),fill=0,width=12)
         mx,my=cx-70,cy-175
         for k in range(4):

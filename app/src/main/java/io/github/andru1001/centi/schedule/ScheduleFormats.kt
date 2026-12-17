@@ -15,7 +15,6 @@ object ScheduleFormats {
         return if (room.isBlank()) base else "$base · $room"
     }
 
-    /** "VIRTUAL 59" → "Virtual 59"; el resto, tal cual en mayúsculas (no se corrige O/0). */
     fun prettyRoom(raw: String): String {
         val up = raw.trim().uppercase()
         val v = VIRTUAL.find(up)

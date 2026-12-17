@@ -346,7 +346,7 @@ private fun CycleDialog(
             confirmButton = {
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let { ms ->
-                        // Siempre se guarda el lunes de esa semana.
+
                         val picked = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
                         monday = picked.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
                     }

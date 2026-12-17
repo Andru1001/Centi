@@ -41,7 +41,6 @@ class ReminderScheduler(
         scheduleStart(event, offsets)
     }
 
-    /** Aviso opcional a las 9:00 del día sugerido de inicio (solo trabajos con peso; nunca clases). */
     private fun scheduleStart(event: Event, offsets: List<Int>) {
         if (!startNudges() || !event.type.isAcademic || event.valueKind != ValueKind.PERCENT) return
         val lead = StartPlan.leadDays(event.value) ?: return
@@ -71,7 +70,6 @@ class ReminderScheduler(
         events.forEach { schedule(it) }
     }
 
-    /** Programa una notificación de prueba dentro de 1 minuto. */
     fun scheduleTest() {
         val intent = reminderIntent()
             .putExtra(MainActivity.EXTRA_EVENT_ID, ReminderReceiver.TEST_EVENT_ID)
@@ -122,7 +120,7 @@ class ReminderScheduler(
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
                 return
             } catch (_: SecurityException) {
-                // Cae al respaldo inexacto.
+
             }
         }
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)

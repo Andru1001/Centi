@@ -97,13 +97,11 @@ private val STRIPE = STRIPE_HEIGHT
 
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
-/** ¿El toque cae sobre el botón "Confirmar fecha" de la tarjeta frontal? */
 private fun hitConfirm(layer: LayoutCoordinates?, button: LayoutCoordinates?, offset: Offset): Boolean {
     if (layer == null || button == null || !layer.isAttached || !button.isAttached) return false
     return layer.localBoundingBoxOf(button, clipBounds = false).contains(offset)
 }
 
-/** Globo temporal del easter egg (el `nonce` reinicia el temporizador al repetir el mismo texto). */
 private data class TapBubble(val text: String, val durationMs: Long, val nonce: Long)
 
 @Composable
@@ -181,7 +179,6 @@ fun DeckScreen(
     val currentComplete by rememberUpdatedState(completeTask)
     val currentN by rememberUpdatedState(n)
 
-    // Centi: contexto del globo y mensaje.
     val speechCtx = remember(ui, celebration) {
         SpeechContext(
             now = ui.now,
@@ -220,7 +217,7 @@ fun DeckScreen(
     val message = reaction?.let { CentiMessage("TAP", it.text) } ?: baseMessage
     val bubbleHidden = (hiddenUntil?.let { it >= ui.today.toEpochDay() } ?: false) && reaction == null
     val nextMessage: () -> Unit = { tapIndex++ }
-    // Toque sobre Centi: siguiente mensaje, cosquillas (4-9 toques) o enojo (10 toques en 5 s).
+
     val onCentiTap: () -> Unit = {
         val r = tapCounter.register(SystemClock.uptimeMillis())
         when (r.reaction) {
@@ -233,7 +230,7 @@ fun DeckScreen(
             }
         }
     }
-    // Toque sobre el globo: según la acción del mensaje.
+
     val onBubbleClick: () -> Unit = {
         when (message.action) {
             BubbleAction.NEXT -> nextMessage()
@@ -336,8 +333,7 @@ fun DeckScreen(
                                     val ph = deck.phase
                                     val p = if (ph == DeckPhase.RETURN) 1f else min(1f, abs(o.x) / throwDistance)
                                     if (d == 0) {
-                                        // Origen abajo (como en v2) para girar; en RETURN se compensa la escala
-                                        // para que equivalga a escalar desde arriba, sin saltos.
+
                                         transformOrigin = TransformOrigin(0.5f, 1f)
                                         val rot = (o.x / widthPx * ROTATION_FACTOR).coerceIn(-MAX_ROTATION, MAX_ROTATION)
                                         if (ph == DeckPhase.RETURN) {
@@ -367,7 +363,7 @@ fun DeckScreen(
                                 },
                         ) {
                             val course = event.courseId?.let { ui.courses[it] }
-                            // Solo la frontal y la siguiente necesitan la cara completa.
+
                             if (d <= 1) {
                                 DeckCardFace(
                                     event = event,
@@ -391,7 +387,6 @@ fun DeckScreen(
                     }
                 }
 
-                // Capa de gestos estable: no depende de qué tarjeta esté arriba.
                 val topCourse = topEvent?.courseId?.let { ui.courses[it] }
                 val topDescription = topEvent?.let { e ->
                     listOfNotNull(
@@ -458,7 +453,6 @@ fun DeckScreen(
                 )
             }
 
-            // Fila de Centi: abajo a la izquierda, con sitio a la derecha para el FAB.
             Row(
                 Modifier.fillMaxWidth().height(96.dp).padding(start = 12.dp, end = 88.dp),
                 verticalAlignment = Alignment.CenterVertically,

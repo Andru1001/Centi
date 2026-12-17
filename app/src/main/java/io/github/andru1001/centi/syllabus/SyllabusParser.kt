@@ -4,7 +4,6 @@ import io.github.andru1001.centi.data.CourseNames
 import java.text.Normalizer
 import kotlin.math.abs
 
-/** minúsculas, sin marcas diacríticas y sin ":" al final. */
 private fun norm(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").trimEnd(':')
 
@@ -15,7 +14,6 @@ data class SyllabusRow(val number: Int?, val week: Int?, val typeText: String, v
 data class ParsedSyllabus(val courseName: String?, val code: String?, val credits: Int?, val rows: List<SyllabusRow>) {
     val weightSum: Double get() = rows.sumOf { it.weightPercent }
 }
-
 
 object SyllabusParser {
     private val NUM_RE = Regex("^(n\\.?\\s?[ºo°]\\.?|nro\\.?|no\\.|#)$")
@@ -77,7 +75,7 @@ object SyllabusParser {
         val cols = mutableListOf<Column>()
         val rest = mutableListOf<PdfToken>()
         for (t in band) { val k = classify(t); if (k != null) cols += Column(k, t.x, t.right) else rest += t }
-        // agrupa el resto por solape horizontal (tolerancia 0.5u)
+
         val groups = mutableListOf<MutableList<PdfToken>>()
         for (t in rest.sortedBy { it.x }) {
             val g = groups.firstOrNull { gr -> gr.any { o -> t.x <= o.right + 0.5f * u && o.x <= t.right + 0.5f * u } }
@@ -91,7 +89,7 @@ object SyllabusParser {
         val bounds = (0 until cols.size - 1).map { (cols[it].right + cols[it + 1].left) / 2 }
         fun colOf(t: PdfToken): Col { val c = t.cx; val i = bounds.indexOfFirst { c < it }; return cols[if (i < 0) cols.size - 1 else i].kind }
         val tableLeft = cols.first().left - u; val tableRight = cols.last().right + u
-        // tokens del cuerpo: después de la cabecera, hasta un título de sección
+
         val body = mutableListOf<PdfToken>()
         val after = ls.filter { (it[0].page == hp && it[0].y > hy + 1.5f * u) || (it[0].page in hp + 1..hp + 2) }
         val repeatedHeaders = tokens.filter { t -> t.page > hp && classify(t) == Col.WEIGHT &&
@@ -128,7 +126,7 @@ object SyllabusParser {
             if (nextSame) bottoms[i] = (anchors[i + 1].y + a.y) / 2
             val pageTok = body.filter { it.page == a.page }
             if (!nextSame) {
-                // extensión simétrica hacia abajo a partir de lo que hay arriba
+
                 val upper = if (prevSame) tops[i] else Float.NEGATIVE_INFINITY
                 val dUp = pageTok.filter { it.y < a.y && it.y > upper }.maxOfOrNull { a.y - it.y } ?: 0f
                 bottoms[i] = a.y + if (prevSame) dUp + tol else chainDown(pageTok, a.y, 2 * u) - a.y + tol
@@ -139,7 +137,7 @@ object SyllabusParser {
             }
         }
         val cells = anchors.indices.map { i -> body.filter { it.page == anchors[i].page && it.y >= tops[i] && it.y < bottoms[i] }.toMutableList() }
-        // continuaciones: tokens de una página por encima de su primera fila -> última fila de la página anterior
+
         for (i in anchors.indices) {
             if (i == 0 || anchors[i - 1].page == anchors[i].page) continue
             val pageTok = body.filter { it.page == anchors[i].page && it.y < tops[i] }.sortedByDescending { it.y }
@@ -167,4 +165,3 @@ object SyllabusParser {
         return last
     }
 }
-

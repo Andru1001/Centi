@@ -4,7 +4,6 @@ enum class TapReaction { NONE, TICKLE, ANGRY }
 
 data class TapResult(val reaction: TapReaction, val count: Int)
 
-/** Cuenta toques sobre Centi: >= 4 en la ventana cosquillas, 10 lo enojan (con enfriamiento). */
 class TapCounter(
     val windowMs: Long = 5_000,
     val angryAt: Int = 10,

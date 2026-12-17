@@ -23,8 +23,6 @@ class ReminderTimesTest {
     private fun offsets(type: EventType, kind: ValueKind, value: Double?, weighted: Boolean = true) =
         reminderOffsets(type, kind, value, weighted)
 
-    // ---- offsets según el peso
-
     @Test fun heavyExam_7_3_1() = assertEquals(listOf(7, 3, 1), offsets(EventType.EE, ValueKind.PERCENT, 30.0))
     @Test fun exactly25_7_3_1() = assertEquals(listOf(7, 3, 1), offsets(EventType.EE, ValueKind.PERCENT, 25.0))
     @Test fun just24_3_1() = assertEquals(listOf(3, 1), offsets(EventType.EE, ValueKind.PERCENT, 24.9))
@@ -37,8 +35,6 @@ class ReminderTimesTest {
         assertEquals(listOf(2, 1), offsets(EventType.EE, ValueKind.PERCENT, 30.0, weighted = false))
     @Test fun unweightedEvent_2_1() =
         assertEquals(listOf(2, 1), offsets(EventType.CHARLA, ValueKind.NONE, null, weighted = false))
-
-    // ---- disparadores
 
     @Test
     fun threeTriggersAtNineLocal() {
@@ -65,7 +61,7 @@ class ReminderTimesTest {
 
     @Test
     fun triggersStayAtNineLocalAcrossDstChange() {
-        // En Madrid el horario cambia el 25/10/2026 (CEST -> CET).
+
         val due = LocalDate.of(2026, 10, 26)
         val result = computeTriggers(due, listOf(2, 1), at(madrid, LocalDate.of(2026, 10, 1), 12), madrid)
         assertEquals(2, result.size)

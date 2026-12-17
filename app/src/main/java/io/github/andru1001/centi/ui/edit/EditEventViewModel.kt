@@ -64,10 +64,10 @@ data class EditUiState(
     val category: EventCategory = EventCategory.ACADEMIC,
     val type: EventType = EventType.TA,
     val courseId: Long? = null,
-    /** Curso propuesto por la foto (aún no existe); se crea al guardar. */
+
     val newCourseName: String? = null,
     val dateEstimated: Boolean = false,
-    /** Semana del sílabo (si la fecha se calculó a partir de ella). */
+
     val week: Int? = null,
     val dateRule: DateRule = DateRule.AUTO,
     val gradeText: String = "",
@@ -111,25 +111,21 @@ class EditEventViewModel(
     private val allSessions: StateFlow<List<ClassSession>> = courseRepository.observeAllSessions()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Ciclo del curso elegido (o el actual) para convertir semanas en fechas. */
     fun cycleFor(courseId: Long?): Cycle? {
         val cycleId = courses.value.firstOrNull { it.id == courseId }?.cycleId
         return cycles.value.firstOrNull { it.id == cycleId } ?: currentCycle.value
     }
 
-    /** Clases del curso (vacío si no tiene horario). */
     fun slotsFor(courseId: Long?): List<SessionSlot> =
         if (courseId == null) emptyList()
         else allSessions.value.filter { it.courseId == courseId }.map { SessionSlot(it.dayOfWeek, it.startMinute) }
 
-    /** Opciones de fecha estimada (1.ª clase, 2.ª clase, viernes) para la semana de la tarea. */
     fun estimateOptions(st: EditUiState): List<Pair<DateRule, EstimatedDate>> {
         val week = st.week ?: return emptyList()
         val cycle = cycleFor(st.courseId) ?: return emptyList()
         return EstimatedDates.options(cycle.startEpochDay, week, slotsFor(st.courseId))
     }
 
-    /** Evento cargado: al guardar se parte de él para no perder ningún campo. */
     private var loaded: Event? = null
 
     val pickMode: String = savedStateHandle.get<String>("pick").orEmpty()
@@ -197,19 +193,17 @@ class EditEventViewModel(
 
     fun setCourse(id: Long?) {
         _state.update { it.copy(courseId = id, newCourseName = null) }
-        // Con otro curso cambia el horario: se recalcula la fecha estimada con la misma regla.
+
         val st = _state.value
         if (st.dateEstimated && st.week != null) applyRule(st.dateRule)
     }
 
-    /** Chip de materia de la foto: elige el curso que coincide o propone crearlo. */
     fun suggestCourse(name: String) {
         val match = courses.value.firstOrNull { CourseNames.key(it.name) == CourseNames.key(name) }
         if (match != null) setCourse(match.id)
         else _state.update { it.copy(courseId = null, newCourseName = CourseNames.prettify(name)) }
     }
 
-    /** Crea el curso en el ciclo actual (diálogo "Nuevo curso…") y lo selecciona. */
     fun createCourse(course: Course) {
         viewModelScope.launch {
             val cycleId = currentCycle.value?.id ?: courseRepository.getCurrentCycle()?.id ?: 1L
@@ -218,23 +212,19 @@ class EditEventViewModel(
         }
     }
 
-    /** Primer color libre del ciclo actual. */
     fun suggestedColor(): Int {
         val cycleId = currentCycle.value?.id
         return CourseNames.nextColor(courses.value.filter { it.cycleId == cycleId }.map { it.colorIndex }.toSet())
     }
 
-    /** Cambiar la fecha a mano deja de ser "estimada"; las fechas de semana sí lo son. */
     fun setDate(v: LocalDate, estimated: Boolean = false) =
         _state.update { it.copy(date = v, dateEstimated = estimated) }
 
-    /** Chip "Sem. N" de la foto: fecha de la 1.ª clase de esa semana (o viernes sin horario). */
     fun pickWeek(week: Int) {
         _state.update { it.copy(week = week, dateRule = DateRule.AUTO) }
         applyRule(DateRule.AUTO)
     }
 
-    /** Elige 1.ª clase, 2.ª clase o viernes: cambia fecha y hora y sigue siendo estimada. */
     fun applyRule(rule: DateRule) {
         val st = _state.value
         val week = st.week ?: return
@@ -245,7 +235,6 @@ class EditEventViewModel(
         }
     }
 
-    /** "Confirmar fecha": la fecha elegida deja de ser estimada. */
     fun confirmDate(v: LocalDate) = _state.update { it.copy(date = v, dateEstimated = false) }
 
     fun setGradeText(v: String) = _state.update { it.copy(gradeText = v, gradeError = false) }
@@ -258,8 +247,6 @@ class EditEventViewModel(
     fun applyValue(v: ValueSuggestion) = _state.update {
         it.copy(valueKind = v.kind, valueText = ValueFormats.number(v.value), valueOf = v.of)
     }
-
-    // ------------------------------------------------------------ pasos
 
     private var nextKey = -1L
     private var saved = false
@@ -301,9 +288,6 @@ class EditEventViewModel(
         }
     }
 
-    // ------------------------------------------------------------ archivos
-
-    /** Copia el archivo elegido a la app en el momento (el permiso del URI dura poco). */
     fun attach(uri: Uri) {
         viewModelScope.launch {
             store.copy(uri).onSuccess { stored ->
@@ -340,9 +324,6 @@ class EditEventViewModel(
         ),
     )
 
-    // ------------------------------------------------------------ foto / PDF
-
-    /** Crea el archivo de la captura y guarda su ruta (MIUI puede matar la app con la cámara abierta). */
     fun newCameraUri(): Uri {
         val dir = File(appContext.cacheDir, PHOTOS_DIR).apply { mkdirs() }
         val file = File(dir, "captura_${System.currentTimeMillis()}.jpg")
@@ -353,7 +334,7 @@ class EditEventViewModel(
     fun onCameraResult(success: Boolean) {
         val path = savedStateHandle.get<String>(KEY_CAMERA_PATH) ?: return
         val file = File(path)
-        // Algunos móviles devuelven false aunque la foto se guardó.
+
         if (file.exists() && file.length() > 0) {
             val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
             readImages { listOfNotNull(ImageLoader.decode(appContext, uri)) }
@@ -402,7 +383,7 @@ class EditEventViewModel(
 
     override fun onCleared() {
         recognizer.close()
-        // Sin guardar: los archivos copiados en esta sesión no sirven.
+
         if (!saved) store.delete(_state.value.files.filter { it.isNew }.map { it.stored.fileName })
         File(appContext.cacheDir, PHOTOS_DIR).deleteRecursively()
     }
@@ -494,7 +475,6 @@ class EditEventViewModel(
         }
     }
 
-    /** "Marcar como pendiente" desde Editar. */
     fun markPending() {
         val e = loaded ?: return
         viewModelScope.launch {

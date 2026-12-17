@@ -3,7 +3,6 @@ package io.github.andru1001.centi.schedule
 import java.text.Normalizer
 import kotlin.math.abs
 
-/** Empareja abreviaturas del horario ("TEC. DE MATERIALES") con nombres de curso. */
 object CourseMatcher {
     private val STOP = setOf("de", "del", "la", "las", "los", "el", "y", "e", "en", "a", "al", "para", "por", "con")
     private val ROMAN = Regex("^[ivx]+$")
@@ -11,7 +10,6 @@ object CourseMatcher {
     private val NON_ALNUM = Regex("[^a-z0-9]+")
     private const val MIN_SCORE = 0.6
 
-    /** Solo letras y dígitos, sin tildes, en mayúsculas. */
     fun key(raw: String): String = words(raw).joinToString("").uppercase()
 
     private fun words(s: String): List<String> =
@@ -24,7 +22,6 @@ object CourseMatcher {
         else -> 1.0
     }
 
-    /** 0..1, o null si la abreviatura no casa con el nombre. */
     fun score(abbr: String, courseName: String): Double? {
         val a = words(abbr).joinToString("")
         val c = words(courseName)
@@ -59,7 +56,6 @@ object CourseMatcher {
         return (1.0 - 0.15 * pen).coerceAtLeast(0.0)
     }
 
-    /** Id del mejor curso con puntuación ≥ 0,6; null si ninguno o si hay empate. */
     fun best(abbr: String, courses: List<Pair<Long, String>>): Long? {
         val scored = courses.mapNotNull { (id, name) -> score(abbr, name)?.let { id to it } }
             .filter { it.second >= MIN_SCORE }

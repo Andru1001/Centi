@@ -42,7 +42,6 @@ import io.github.andru1001.centi.util.valueLabel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Hoja que aparece con la pulsación larga sobre una tarea. */
 @Composable
 fun TaskActionsSheet(
     event: Event,
@@ -54,7 +53,7 @@ fun TaskActionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // Los pasos se marcan al instante, sin pasar por Editar.
+
     val repository = (LocalContext.current.applicationContext as CentiApp).container.repository
     val steps by repository.observeSubtasks(event.id).collectAsStateWithLifecycle(emptyList<Subtask>())
     val allStepsDone = steps.isNotEmpty() && steps.all { it.done }

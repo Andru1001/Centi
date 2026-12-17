@@ -4,7 +4,6 @@ import android.content.res.Resources
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 
-/** Los 29 sprites de Centi, decodificados una sola vez y compartidos por todas las instancias. */
 object CentiSpriteCache {
     @Volatile
     private var cache: List<ImageBitmap>? = null

@@ -5,6 +5,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       HAS_KEYSTORE: ${{ secrets.CENTI_KEYSTORE_BASE64 != '' && secrets.CENTI_KEYSTORE_PASSWORD != '' }}
     steps:
@@ -63,6 +65,16 @@ jobs:
         with:
           name: centi-mapping-${{ env.VERSION_NAME }}
           path: app/build/outputs/mapping/release/mapping.txt
+      - name: Publicar release
+        if: env.HAS_KEYSTORE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          name: Centi ${{ env.VERSION_NAME }}
+          files: ${{ runner.temp }}/out/centi-*.apk
+          make_latest: true
+          body: |
+            Descarga el archivo centi-${{ env.VERSION_NAME }}.apk de abajo e instálalo en tu Android (8.0 o superior). Si ya tienes Centi, se actualiza sin perder tus datos.
       - name: Borrar keystore
         if: always() && env.HAS_KEYSTORE == 'true'
         run: rm -f "$RUNNER_TEMP/centi-release.p12"

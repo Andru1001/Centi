@@ -83,7 +83,6 @@ object CourseColors {
     fun of(index: Int): CourseColor = palette[Math.floorMod(index, palette.size)]
 }
 
-/** Colores de los chips de abreviatura de tipo (claro / oscuro). */
 object TypeColors {
     private val light = mapOf(
         EventType.EE to Color(0xFFC62828), EventType.PR to Color(0xFFB45309), EventType.LB to Color(0xFFA16207),

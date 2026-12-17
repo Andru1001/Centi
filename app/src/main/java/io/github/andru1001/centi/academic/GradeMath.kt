@@ -3,7 +3,6 @@ package io.github.andru1001.centi.academic
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Una evaluación con peso en % (solo académicas PERCENT); `grade` es null si aún no hay nota. */
 data class Eval(val weight: Double, val grade: Double?)
 
 data class CourseGrades(
@@ -17,7 +16,6 @@ data class CourseGrades(
     val needed: Double?,
 )
 
-/** Fórmulas exactas del Excel del usuario. */
 object GradeMath {
     const val PASS = 10.5
 
@@ -27,7 +25,6 @@ object GradeMath {
 
     fun roundHalfUp(x: Double): Int = bd(round2(x)).setScale(0, RoundingMode.HALF_UP).toInt()
 
-    /** (10,5 − acumulado) / (pendiente/100), 1 decimal; null si no queda nada por evaluar. */
     fun neededToPass(accumulated: Double, pendingWeight: Double): Double? {
         if (pendingWeight <= 0.0) return null
         return bd(PASS).subtract(bd(accumulated)).multiply(BigDecimal(100))
@@ -64,7 +61,6 @@ object GradeMath {
         )
     }
 
-    /** (nota redondeada, créditos) por curso con nota final; null si no hay ninguno. */
     fun weightedAverage(items: List<Pair<Int, Int>>): Double? {
         val credits = items.sumOf { it.second }
         if (items.isEmpty() || credits == 0) return null
@@ -73,10 +69,8 @@ object GradeMath {
             .setScale(2, RoundingMode.HALF_UP).toDouble()
     }
 
-    /** "14,70" */
     fun format2(x: Double): String = bd(x).setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',')
 
-    /** "9,8"; "14" si es entero. */
     fun format1(x: Double): String {
         val v = bd(x).setScale(1, RoundingMode.HALF_UP)
         return if (v.remainder(BigDecimal.ONE).signum() == 0) v.setScale(0).toPlainString()

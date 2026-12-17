@@ -1,12 +1,10 @@
 package io.github.andru1001.centi.data
 
-/** Acceso mínimo a la base para poder probar la migración en JVM (sqlite-jdbc). */
 interface MigrationDb {
     fun execSQL(sql: String, args: Array<Any?> = emptyArray())
     fun query(sql: String, args: Array<Any?> = emptyArray()): List<List<Any?>>
 }
 
-/** Migración Room 1 → 2: ciclos, cursos y columnas nuevas de `events`, sin perder datos. */
 object Migration1To2 {
     val SCHEMA_SQL: List<String> = listOf(
         "CREATE TABLE IF NOT EXISTS `cycles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `startEpochDay` INTEGER NOT NULL, `weeks` INTEGER NOT NULL, `isCurrent` INTEGER NOT NULL)",
@@ -27,7 +25,6 @@ object Migration1To2 {
     const val SEED_CYCLE_SQL =
         "INSERT INTO `cycles` (`id`, `name`, `startEpochDay`, `weeks`, `isCurrent`) VALUES (1, '2026-2', 20689, 16, 1)"
 
-    /** CONGRESO y OTRO conservan el nombre. */
     val TYPE_SQL: List<String> = listOf(
         "UPDATE `events` SET `type` = 'TA' WHERE `type` = 'TAREA'",
         "UPDATE `events` SET `type` = 'EE' WHERE `type` = 'EXAMEN'",

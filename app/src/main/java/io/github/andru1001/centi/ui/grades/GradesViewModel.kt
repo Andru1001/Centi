@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Evaluaciones de un curso: académicas con peso en % (pendientes y hechas). Las de puntos no cuentan. */
 fun evaluationsOf(courseId: Long, events: List<Event>): List<Event> =
     events.filter {
         it.courseId == courseId && it.type.isAcademic && it.valueKind == ValueKind.PERCENT && it.value != null
@@ -41,7 +40,7 @@ data class CourseCardUi(
     val line: CourseLine,
     val warning: String?,
     val pendingCards: Int,
-    /** evaluado / max(total, 100). */
+
     val progress: Float,
 )
 

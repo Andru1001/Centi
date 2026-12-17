@@ -2,7 +2,6 @@ package io.github.andru1001.centi.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Claro
 val Primary = Color(0xFF6D28D9)
 val OnPrimary = Color(0xFFFFFFFF)
 val PrimaryContainer = Color(0xFFEADDFF)
@@ -21,7 +20,6 @@ val OutlineLight = Color(0xFF79747E)
 val OutlineVariantLight = Color(0xFFCAC4D0)
 val ErrorLight = Color(0xFFB3261E)
 
-// Oscuro (no negro puro)
 val PrimaryDark = Color(0xFFA78BFA)
 val OnPrimaryDark = Color(0xFF2E1065)
 val PrimaryContainerDark = Color(0xFF5A13C4)

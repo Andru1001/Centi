@@ -6,7 +6,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 class EstimatedDatesTest {
-    private val start = 20689L // lun 2026-08-24
+    private val start = 20689L
     private val tueWed = listOf(SessionSlot(2, 7 * 60), SessionSlot(3, 7 * 60))
 
     @Test fun threeRules() {

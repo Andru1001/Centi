@@ -11,10 +11,9 @@ data class Subtask(
     val title: String,
     val done: Boolean,
     val position: Int,
-    /** "Póster 8 p." → 8.0; no cuenta para la nota. */
+
     val points: Double?,
     val createdAt: Long,
 )
 
-/** Resultado de consulta, no entidad. */
 data class SubtaskCount(val eventId: Long, val total: Int, val done: Int)

@@ -3,10 +3,8 @@ package io.github.andru1001.centi.academic
 import io.github.andru1001.centi.util.ValueFormats
 import kotlin.math.abs
 
-/** Línea de mensaje de una tarjeta de curso; `bold` es la subcadena de `text` que va en negrita (o null). */
 data class CourseLine(val text: String, val bold: String? = null)
 
-/** Mensajes de la pestaña Notas. Puro: no depende de Android. */
 object GradeMessages {
     fun courseLine(g: CourseGrades, pendingCards: Int): CourseLine {
         if (g.totalWeight <= 0.0 || g.evaluatedWeight <= 0.0) {
@@ -30,7 +28,6 @@ object GradeMessages {
         }
     }
 
-    /** Aviso si los pesos no suman 100 %. */
     fun weightWarning(total: Double): String? =
         if (total > 0.0 && abs(total - 100.0) > 0.01) "Los pesos suman ${ValueFormats.number(total)}%" else null
 }

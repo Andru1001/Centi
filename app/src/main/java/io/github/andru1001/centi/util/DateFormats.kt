@@ -10,25 +10,20 @@ object DateFormats {
     private val longDate = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", locale)
     private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
 
-    /** "lunes, 16 de diciembre" */
     fun longDate(date: LocalDate): String = longDate.format(date)
 
-    /** "diciembre 2026" */
     fun monthYear(date: LocalDate): String = monthYear.format(date)
 
-    /** "HH:mm" a partir de minutos del día. */
     fun time(minuteOfDay: Int): String = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 
     private val monthsShort = listOf(
         "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
     )
 
-    /** "16 dic" */
     fun shortDate(date: LocalDate): String = "${date.dayOfMonth} ${monthsShort[date.monthValue - 1]}"
 
     private val weekdaysShort = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
-    /** "Viernes 9 de octubre" (día con mayúscula inicial y sin coma). */
     fun cardDate(date: LocalDate): String {
         val names = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
         val months = listOf(
@@ -38,14 +33,11 @@ object DateFormats {
         return "${names[date.dayOfWeek.value - 1]} ${date.dayOfMonth} de ${months[date.monthValue - 1]}"
     }
 
-    /** "jue" */
     fun weekdayShort(date: LocalDate): String = weekdaysShort[date.dayOfWeek.value - 1]
 
-    /** "mié 16 dic" */
     fun chipDate(date: LocalDate): String =
         "${weekdaysShort[date.dayOfWeek.value - 1]} ${shortDate(date)}"
 
-    /** Cuenta relativa: "Hoy", "Mañana", "En 3 días", "Venció ayer", "Vencida hace 2 días". */
     fun relativeDue(date: LocalDate, today: LocalDate): String {
         val days = ChronoUnit.DAYS.between(today, date)
         return when {

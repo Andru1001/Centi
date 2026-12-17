@@ -95,7 +95,6 @@ import io.github.andru1001.centi.util.ValueFormats
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Peso válido: número > 0 y ≤ 100 (coma o punto). */
 fun parseWeight(text: String): Double? {
     val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
     return v.takeIf { !it.isNaN() && !it.isInfinite() && it > 0.0 && it <= 100.0 }
@@ -129,7 +128,6 @@ fun CourseDetailScreen(
         }
     }
 
-    // Si el curso desaparece (borrado), volver.
     LaunchedEffect(ui.loaded, ui.course == null) {
         if (ui.loaded && ui.course == null) onBack()
     }
@@ -401,7 +399,6 @@ private fun Summary(ui: CourseDetailUi, accent: androidx.compose.ui.graphics.Col
     }
 }
 
-/** Tarjeta "Simulación": borde punteado, etiqueta y resultados hipotéticos. No guarda nada. */
 @Composable
 private fun SimulationCard(ui: CourseDetailUi, sim: SimulationUi, onClear: () -> Unit, onExit: () -> Unit) {
     val tertiary = MaterialTheme.colorScheme.tertiary
@@ -464,7 +461,6 @@ private fun SimulationCard(ui: CourseDetailUi, sim: SimulationUi, onClear: () ->
     }
 }
 
-/** Campo numérico compacto: guarda con Done o al perder el foco; marca error si el texto no vale. */
 @Composable
 private fun InlineNumberField(
     initial: String,
@@ -558,7 +554,7 @@ private fun EvaluationRow(
             }
         }
         if (simulating) {
-            // Mientras dura la simulación, pesos y notas reales son de solo lectura.
+
             Text(
                 "${ValueFormats.number(event.value ?: 0.0)}%",
                 style = MaterialTheme.typography.bodyMedium,

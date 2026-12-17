@@ -11,12 +11,10 @@ sealed interface CycleStatus {
     data object After : CycleStatus
 }
 
-/** Aritmética de semanas del ciclo. */
 object CycleMath {
     fun monday(startEpochDay: Long): LocalDate =
         LocalDate.ofEpochDay(startEpochDay).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-    /** floorDiv(días, 7) + 1; puede ser ≤ 0 antes del inicio. */
     fun rawWeek(startEpochDay: Long, date: LocalDate): Int {
         val days = ChronoUnit.DAYS.between(monday(startEpochDay), date)
         return Math.floorDiv(days, 7L).toInt() + 1
@@ -28,7 +26,6 @@ object CycleMath {
     fun fridayOfWeek(startEpochDay: Long, week: Int): LocalDate =
         monday(startEpochDay).plusDays((week - 1) * 7L + 4)
 
-    /** Domingo de la última semana. */
     fun endDate(startEpochDay: Long, weeks: Int): LocalDate =
         monday(startEpochDay).plusDays(weeks * 7L - 1)
 
@@ -45,7 +42,6 @@ object CycleMath {
         }
     }
 
-    /** Ventana en la que cuentan las tareas hechas del ciclo: [lunes − 14, fin + 28]. */
     fun doneWindow(startEpochDay: Long, weeks: Int): ClosedRange<LocalDate> =
         monday(startEpochDay).minusDays(14)..endDate(startEpochDay, weeks).plusDays(28)
 }

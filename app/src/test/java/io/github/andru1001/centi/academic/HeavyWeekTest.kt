@@ -9,7 +9,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 class HeavyWeekTest {
-    private val start = 20689L // lunes 2026-08-24
+    private val start = 20689L
 
     private fun t(type: EventType, d: String, w: Double) = LoadTask(type, LocalDate.parse(d), w)
     private fun weeks(vararg x: LoadTask) = HeavyWeek.weeks(x.toList(), start, 18)

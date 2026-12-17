@@ -18,7 +18,6 @@ sealed interface PdfTextResult {
     data object Failed : PdfTextResult
 }
 
-/** Texto del PDF con posiciones (PdfBox-Android). Solo las primeras 8 páginas. */
 object PdfTextExtractor {
     private val initialized = AtomicBoolean(false)
 
@@ -40,7 +39,7 @@ object PdfTextExtractor {
         } catch (e: InvalidPasswordException) {
             PdfTextResult.Protected
         } catch (e: Throwable) {
-            // También errores de clase o de recursos: el usuario puede probar con OCR.
+
             PdfTextResult.Failed
         }
     }

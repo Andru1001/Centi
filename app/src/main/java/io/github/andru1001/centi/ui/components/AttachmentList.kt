@@ -41,14 +41,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
-/** "850 B", "120 KB", "1,2 MB". */
 fun formatFileSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024 * 1024 -> "${bytes / 1024} KB"
     else -> String.format(Locale("es", "ES"), "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
-/** Decodifica una miniatura de ~128 px sin cargar la imagen entera. */
 private fun decodeThumb(file: File): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -58,7 +56,6 @@ private fun decodeThumb(file: File): Bitmap? {
     return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
-/** Fila de un adjunto: miniatura o icono, nombre, tamaño y botón de quitar (opcional). */
 @Composable
 fun AttachmentRow(
     displayName: String,

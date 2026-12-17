@@ -41,7 +41,7 @@ import java.time.LocalDate
 
 data class CourseDetailUi(
     val loaded: Boolean = false,
-    /** null una vez cargado = el curso ya no existe (se borró). */
+
     val course: Course? = null,
     val cycle: Cycle? = null,
     val grades: CourseGrades? = null,
@@ -51,24 +51,23 @@ data class CourseDetailUi(
     val points: List<Event> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val usedColors: Set<Int> = emptySet(),
-    /** PDF del sílabo adjunto al curso, si hay. */
+
     val syllabus: Attachment? = null,
-    /** Clases semanales del curso. */
+
     val sessions: List<ClassSession> = emptyList(),
-    /** Fechas estimadas pendientes que cambiarían con el horario actual. */
+
     val recompute: List<DateChange> = emptyList(),
-    /** (nota redondeada, créditos) de los demás cursos del ciclo con nota final; para el promedio simulado. */
+
     val otherFinals: List<Pair<Int, Int>> = emptyList(),
-    /** Simulación "¿y si saco…?" activa; null si no. Nada de esto se guarda. */
+
     val simulation: SimulationUi? = null,
 )
 
-/** Estado derivado de la simulación. `texts` y `errors` van por id de evaluación. */
 data class SimulationUi(
     val grades: CourseGrades,
-    /** Promedio ponderado del ciclo con la nota simulada de este curso; null si no hay ninguna nota final. */
+
     val average: Double?,
-    /** Evaluaciones sin nota real ni simulada. */
+
     val missing: Int,
     val texts: Map<Long, String>,
     val errors: Set<Long>,
@@ -164,7 +163,6 @@ class CourseDetailViewModel(
         simTexts.value = emptyMap()
     }
 
-    /** Adjunta (o reemplaza) el PDF del sílabo. */
     fun attachSyllabus(uri: Uri, onError: (String) -> Unit) {
         viewModelScope.launch {
             store.copy(uri, "application/pdf")
@@ -185,7 +183,6 @@ class CourseDetailViewModel(
         viewModelScope.launch { courseRepository.deleteSession(s) }
     }
 
-    /** Aplica las fechas estimadas recalculadas con el horario actual. */
     fun applyRecompute(onDone: (Int) -> Unit = {}) {
         val changes = ui.value.recompute
         if (changes.isEmpty()) return
@@ -200,7 +197,6 @@ class CourseDetailViewModel(
         viewModelScope.launch { courseRepository.saveCourse(course) }
     }
 
-    /** Sus tareas quedan sin curso. */
     fun deleteCourse(course: Course, onDone: () -> Unit) {
         viewModelScope.launch {
             courseRepository.deleteCourse(course)

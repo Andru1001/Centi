@@ -23,7 +23,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
-/** Primer día (lunes) de la cuadrícula de 6x7 para el mes dado. */
 fun gridStart(month: YearMonth): LocalDate =
     month.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 

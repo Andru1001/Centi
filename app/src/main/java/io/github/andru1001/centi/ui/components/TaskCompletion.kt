@@ -14,7 +14,6 @@ import io.github.andru1001.centi.ui.tasks.CompletionViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Snackbar, ámbito y VM del NavHost: sobreviven al cambio de pestaña. */
 data class TaskCompletionHost(
     val host: SnackbarHostState,
     val scope: CoroutineScope,
@@ -25,10 +24,6 @@ val LocalTaskCompletion = staticCompositionLocalOf<TaskCompletionHost> {
     error("LocalTaskCompletion no proporcionado")
 }
 
-/**
- * Devuelve la acción "marcar como hecha": háptica, estado HECHA, petición de nota si la tarea
- * es académica con peso en % y Snackbar con "Deshacer".
- */
 @Composable
 fun rememberCompleteTask(): (Event) -> Unit {
     val completion = LocalTaskCompletion.current

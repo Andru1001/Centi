@@ -16,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Una sugerencia tocable; [selected] indica que ya coincide con el valor actual del formulario. */
 class ChipItem(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
-/** Fila desplazable con hasta unas pocas sugerencias. Nada se aplica sin tocar. */
 @Composable
 fun SuggestionChipsRow(chips: List<ChipItem>, modifier: Modifier = Modifier) {
     if (chips.isEmpty()) return

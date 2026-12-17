@@ -2,7 +2,6 @@ package io.github.andru1001.centi.data
 
 import java.text.Normalizer
 
-/** Utilidades puras para nombres de curso. */
 object CourseNames {
     private val STOP = setOf("de", "del", "la", "las", "los", "el", "y", "e", "en", "a", "al", "para", "por", "con")
     private val GENERIC = setOf(
@@ -48,7 +47,6 @@ object CourseNames {
         return base.replaceFirstChar { it.uppercaseChar() }
     }
 
-    /** Primer color (0..7) no usado; si están todos, rota por cantidad. */
     fun nextColor(used: Set<Int>): Int =
         (0..7).firstOrNull { it !in used } ?: (used.size % 8)
 }

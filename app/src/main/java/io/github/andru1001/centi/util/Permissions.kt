@@ -38,7 +38,6 @@ object Permissions {
     fun appDetailsIntent(context: Context): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
 
-    /** Lanza el intent y, si no hay actividad que lo resuelva, abre los detalles de la app. */
     fun launchWithFallback(context: Context, intent: Intent) {
         try {
             context.startActivity(intent)
@@ -46,7 +45,7 @@ object Permissions {
             try {
                 context.startActivity(appDetailsIntent(context))
             } catch (_: Exception) {
-                // Sin más opciones.
+
             }
         }
     }

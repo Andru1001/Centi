@@ -5,7 +5,6 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Adaptador de [SupportSQLiteDatabase] al contrato puro de la migración. */
 class SupportDb(private val db: SupportSQLiteDatabase) : MigrationDb {
     override fun execSQL(sql: String, args: Array<Any?>) {
         if (args.isEmpty()) db.execSQL(sql) else db.execSQL(sql, args)
@@ -41,7 +40,6 @@ val MIGRATION_2_3: Migration = object : Migration(2, 3) {
     }
 }
 
-/** Instalación nueva: precarga el ciclo 2026-2 (mismo SQL que la migración). */
 object SeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         db.execSQL(Migration1To2.SEED_CYCLE_SQL)

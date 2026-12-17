@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.util.Permissions
 
-/** Avisos con botones según lo que falte. No muestra nada si todo está concedido. */
 @Composable
 fun PermissionsCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -74,7 +73,6 @@ private fun WarningCard(text: String, buttonLabel: String, onClick: () -> Unit) 
     }
 }
 
-/** True si falta algún permiso relevante; se refresca al volver a la app. */
 @Composable
 fun rememberPermissionsMissing(): Boolean {
     val context = LocalContext.current

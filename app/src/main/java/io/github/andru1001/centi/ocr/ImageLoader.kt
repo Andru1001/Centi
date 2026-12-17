@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object ImageLoader {
-    /** Decodifica reducida (lado mayor <= [maxSide] aprox.) y aplica la rotación EXIF. Null si falla. */
+
     suspend fun decode(context: Context, uri: Uri, maxSide: Int = 2048): Bitmap? =
         withContext(Dispatchers.Default) {
             try {
@@ -56,7 +56,6 @@ object ImageLoader {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
-    /** Miniatura con lado mayor [maxSide]. */
     fun thumbnail(source: Bitmap, maxSide: Int = 256): Bitmap {
         val scale = maxSide.toFloat() / maxOf(source.width, source.height)
         if (scale >= 1f) return source.copy(Bitmap.Config.ARGB_8888, false)

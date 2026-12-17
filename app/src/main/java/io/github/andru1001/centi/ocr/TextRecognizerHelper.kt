@@ -10,7 +10,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** ML Kit empaquetado (no depende de Google Play Services). */
 class TextRecognizerHelper {
     private val recognizerLazy = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
@@ -21,7 +20,6 @@ class TextRecognizerHelper {
             .map { OcrLine(it.text, it.boundingBox?.height()?.toFloat() ?: 0f) }
     }
 
-    /** Palabras con caja (x, y de la línea base aproximada, ancho y alto) para el parser del sílabo. */
     suspend fun recognizeTokens(bitmap: Bitmap, page: Int): List<PdfToken> {
         val result = recognizerLazy.value.process(InputImage.fromBitmap(bitmap, 0)).await()
         return result.textBlocks.flatMap { it.lines }.flatMap { it.elements }.mapNotNull { e ->

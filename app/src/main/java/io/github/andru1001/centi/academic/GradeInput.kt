@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 object GradeInput {
-    /** "14,5" → 14.5. Vacío, no numérico o fuera de 0..20 → null. Redondea a 2 decimales. */
+
     fun parse(text: String): Double? {
         val t = text.trim().replace(',', '.')
         if (t.isEmpty()) return null

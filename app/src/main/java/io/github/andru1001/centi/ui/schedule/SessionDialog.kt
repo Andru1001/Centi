@@ -36,7 +36,6 @@ import io.github.andru1001.centi.ui.theme.CentiTheme
 private val DAY_INITIALS = listOf("L", "M", "X", "J", "V", "S", "D")
 private val DAY_NAMES = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
-/** Edita una clase semanal: día, hora de inicio y fin, aula. No se notifica ni se muestra en Inicio. */
 @Composable
 fun SessionDialog(
     initialDay: Int,
@@ -52,7 +51,7 @@ fun SessionDialog(
     var start by remember { mutableIntStateOf(initialStart) }
     var end by remember { mutableIntStateOf(initialEnd) }
     var room by remember { mutableStateOf(initialRoom) }
-    var pickFor by remember { mutableIntStateOf(0) } // 0 = ninguno, 1 = inicio, 2 = fin
+    var pickFor by remember { mutableIntStateOf(0) }
     val valid = end > start && end <= 1439
 
     AlertDialog(

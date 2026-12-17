@@ -7,10 +7,6 @@ import kotlin.math.sin
 
 enum class CentiMode(val durationMs: Long?) { IDLE(null), WALK(1200), HAPPY(2400), ANGRY(2400) }
 
-/**
- * Pose de un instante. Unidades del lienzo 520x400; ángulos en grados con la convención del logo
- * (positivo = antihorario).
- */
 class CentiPose {
     val dx = FloatArray(CentiRig.SEGMENTS)
     val dy = FloatArray(CentiRig.SEGMENTS)
@@ -20,10 +16,8 @@ class CentiPose {
     var eyeClosed = false
     var angry = false
 
-    /** Escala de las estrellas, 0..1. */
     var stars = 0f
 
-    /** Todo a 0/false = Centi idéntico al logo. */
     fun reset() {
         dx.fill(0f); dy.fill(0f); ang.fill(0f); leg.fill(0f)
         ant = 0f; eyeClosed = false; angry = false; stars = 0f
@@ -35,7 +29,6 @@ class CentiPose {
     }
 }
 
-/** Movimiento de Centi: fórmulas de design/centi-anim/render.py (función `frame`). */
 object CentiMotion {
     const val LOOP_MS = 2400L
     const val BLEND_MS = 180L
@@ -45,7 +38,6 @@ object CentiMotion {
 
     private fun frac(x: Float): Float = x - floor(x)
 
-    /** t = ms / LOOP_MS. IDLE y WALK son periódicos. El parpadeo de IDLE/WALK lo pone el controlador. */
     fun pose(mode: CentiMode, t: Float, out: CentiPose) {
         out.reset()
         val w = (2.0 * PI * t).toFloat()
@@ -91,7 +83,6 @@ object CentiMotion {
         }
     }
 
-    /** Mezcla lineal; los booleanos y `stars` salen de `b` si w >= 0,5. */
     fun blend(a: CentiPose, b: CentiPose, w: Float, out: CentiPose) {
         val k = w.coerceIn(0f, 1f)
         for (i in 0 until CentiRig.SEGMENTS) {
@@ -113,14 +104,12 @@ object CentiMotion {
         return false
     }
 
-    /** Milisegundos hasta el próximo inicio de parpadeo (para el modo sin animaciones). */
     fun msToNextBlink(elapsedMs: Long): Long {
         val m = Math.floorMod(elapsedMs, BLINK_CYCLE_MS)
         for (s in BLINK_AT_MS) if (m < s - BLINK_MS) return s - BLINK_MS - m
         return BLINK_CYCLE_MS - m + BLINK_AT_MS[0] - BLINK_MS
     }
 
-    /** Ángulo propio de un apéndice (antena o pierna). */
     fun appendageAngle(part: RigPart, pose: CentiPose): Float = when (part.kind) {
         PartKind.ANTENNA -> if (part.index == 0) pose.ant else -0.8f * pose.ant
         PartKind.LEG -> pose.leg[part.seg] * (if (part.index % 2 == 0) 1f else -1f)
@@ -129,7 +118,6 @@ object CentiMotion {
 
     private val head: RigPart by lazy { CentiRig.parts.first { it.name == "centi_seg00" } }
 
-    /** Ojo transformado por la cabeza: out[0] = x, out[1] = y. */
     fun eyeCenter(pose: CentiPose, out: FloatArray) {
         val a = (-pose.ang[0] * PI / 180.0).toFloat()
         val px = head.pivotX

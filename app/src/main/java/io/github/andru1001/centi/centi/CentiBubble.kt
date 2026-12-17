@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 
-/** Globo de texto de Centi. Toque = siguiente mensaje; pulsación larga = ocultar hasta mañana. */
 @Composable
 fun CentiBubble(
     message: CentiMessage,

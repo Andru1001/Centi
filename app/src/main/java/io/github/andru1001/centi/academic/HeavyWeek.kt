@@ -16,7 +16,6 @@ data class WeekLoad(
     val totalText: String get() = ValueFormats.number(totalWeight)
 }
 
-/** Detección de semanas pesadas: >= 2 evaluaciones de >= 20 % o suma >= 40 %. */
 object HeavyWeek {
     private const val BIG = 20.0
     private const val SUM = 40.0
@@ -64,7 +63,6 @@ object HeavyWeek {
                 )
             }
 
-    /** Semana pesada cuyo lunes cae en [today+1, today+7]. */
     fun upcoming(tasks: List<LoadTask>, startEpochDay: Long, weeks: Int, today: LocalDate): WeekLoad? =
         weeks(tasks, startEpochDay, weeks).firstOrNull {
             !it.monday.isBefore(today.plusDays(1)) && !it.monday.isAfter(today.plusDays(7))

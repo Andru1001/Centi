@@ -2,7 +2,6 @@ package io.github.andru1001.centi.data
 
 import java.sql.Connection
 
-/** Adaptador de sqlite-jdbc al contrato [MigrationDb]. */
 class JdbcDb(val conn: Connection) : MigrationDb {
     override fun execSQL(sql: String, args: Array<Any?>) {
         conn.prepareStatement(sql).use { st ->

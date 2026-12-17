@@ -3,7 +3,6 @@ package io.github.andru1001.centi.schedule
 import io.github.andru1001.centi.syllabus.PdfToken
 import java.util.Random
 
-/** Capturas sintéticas (2340×1080) con el formato de la app de la U. No contienen datos reales. */
 object ScheduleFixtures {
     class Spec(val day: Int, val h0: Int, val lines: List<String>)
 
@@ -24,7 +23,6 @@ object ScheduleFixtures {
         Spec(4, 20, listOf("DINÁMICA", "8–10 PM · VIRTUAL 61")),
     )
 
-    /** (día, nombre, inicio, fin, aula) esperado de S1, ordenado por día e inicio. */
     val S1_EXPECTED: List<ParsedBlock> = listOf(
         ParsedBlock(1, "MÉTOD.NUMÉRICOS", 11 * 60, 13 * 60, "O2-603", false),
         ParsedBlock(1, "COS. Y PRESUPUESTOS", 20 * 60, 22 * 60, "O2-504", false),
@@ -86,7 +84,6 @@ object ScheduleFixtures {
 
     fun s1(): List<PdfToken> = build(S1_SPECS)
 
-    /** Como lo lee un OCR: sin espacios ni tildes en los nombres, separadores variables, O2→02, I2→12. */
     fun s2(): List<PdfToken> {
         val names = mapOf(
             "MEC.DE SUELOS II" to "MEC.DESUELOSII", "TEC. DE MATERIALES" to "TEC.DEMATERIALES",

@@ -10,13 +10,11 @@ import org.junit.Test
 import java.time.LocalDate
 
 class SuggestionParserTest {
-    // Martes.
+
     private val today = LocalDate.of(2026, 12, 15)
 
     private fun parse(text: String) = SuggestionParser.parse(text, today)
     private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
-
-    // ------------------------------------------------------------------ fechas
 
     @Test fun date01_entregaWithoutYear() =
         assertEquals(listOf(d(2026, 12, 16)), parse("Entrega: 16/12").dates)
@@ -80,8 +78,6 @@ class SuggestionParserTest {
             parse("16/12, 16 de diciembre, 17/12, 18/12, 19/12").dates,
         )
 
-    // ------------------------------------------------------------------ horas
-
     @Test fun time22_24h() = assertEquals(listOf(1439), parse("23:59").minutesOfDay)
 
     @Test fun time23_pm() {
@@ -112,8 +108,6 @@ class SuggestionParserTest {
     @Test fun time32_hoursDurationIsNotATime() =
         assertEquals(emptyList<Int>(), parse("dura 2 horas").minutesOfDay)
 
-    // ------------------------------------------------------------------ tipo
-
     @Test fun type33_exam() = assertEquals(listOf(EventType.EE), parse("EXAMEN PARCIAL").types)
 
     @Test fun type34_practicaCalificada() =
@@ -136,14 +130,10 @@ class SuggestionParserTest {
 
     @Test fun type39_empty() = assertEquals(emptyList<EventType>(), parse("").types)
 
-    // ------------------------------------------------------------------ materia
-
     @Test fun subject40_curso() = assertEquals(listOf("Cálculo II"), parse("Curso: Cálculo II").subjects)
 
     @Test fun subject41_asignatura() =
         assertEquals(listOf("Física General"), parse("ASIGNATURA - Física General").subjects)
-
-    // ------------------------------------------------------------------ título
 
     @Test fun title42_uppercaseLines() {
         val s = parse("UNIVERSIDAD NACIONAL\nEXAMEN PARCIAL DE CÁLCULO II\nFecha: 16/12/2026\nHora: 08:00")
@@ -163,8 +153,6 @@ class SuggestionParserTest {
         assertEquals(Suggestions.EMPTY, parse(""))
         assertFalse(parse("").count > 0)
     }
-
-    // ------------------------------------------------------------------ semanas, valores, rúbrica
 
     private val rubric = """
         ASIGNATURA: TECNOLOGÍA DE LOS MATERIALES
@@ -201,7 +189,7 @@ class SuggestionParserTest {
         val start = LocalDate.of(2026, 8, 17).toEpochDay()
         assertEquals(LocalDate.of(2026, 8, 21), CycleMath.fridayOfWeek(start, 1))
         assertEquals(LocalDate.of(2026, 10, 2), CycleMath.fridayOfWeek(start, 7))
-        // Un inicio que no es lunes se normaliza al lunes de esa semana.
+
         assertEquals(LocalDate.of(2026, 8, 21), CycleMath.fridayOfWeek(LocalDate.of(2026, 8, 19).toEpochDay(), 1))
     }
 
@@ -224,8 +212,6 @@ class SuggestionParserTest {
         assertTrue(s.titles.none { it.contains("odo", ignoreCase = true) || it.contains("Evaluaci") })
         assertEquals(emptyList<LocalDate>(), s.dates)
     }
-
-    // ------------------------------------------------------------------ subtareas
 
     @Test fun subtasks_fromRubric() {
         assertEquals(
@@ -262,4 +248,3 @@ class SuggestionParserTest {
         assertEquals(emptyList<SubtaskSuggestion>(), parse("Póster 8 p.").subtasks)
     }
 }
-

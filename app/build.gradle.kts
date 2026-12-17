@@ -7,7 +7,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Firma release: solo si el entorno (CI) aporta el keystore. Nunca se guarda en el repo.
 val ksPath: String? = providers.environmentVariable("CENTI_KEYSTORE_PATH").orNull
 val ksPass: String? = providers.environmentVariable("CENTI_KEYSTORE_PASSWORD").orNull
 val hasReleaseKeystore: Boolean = !ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() && File(ksPath.orEmpty()).exists()

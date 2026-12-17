@@ -19,22 +19,21 @@ data class SpeechTask(
     val courseShort: String?,
     val type: EventType,
     val due: LocalDate,
-    /** Solo si el valor es un porcentaje. */
+
     val weightPercent: Double?,
     val dateEstimated: Boolean = false,
-    /** Fecha local de creación (para no sugerir empezar antes de que la tarea existiera). */
+
     val createdOn: LocalDate? = null,
     val stepsTotal: Int = 0,
     val stepsDone: Int = 0,
 )
 
-/** Curso en riesgo: necesita `needed` (0 < needed <= 20) en lo que falta. */
 data class CourseRisk(val courseShort: String, val needed: Double)
 
 data class SpeechContext(
     val now: LocalDateTime,
     val pending: List<SpeechTask>,
-    /** Hechas en el ciclo tras completar una tarea (null si no se acaba de completar ninguna). */
+
     val justCompletedCount: Int?,
     val risks: List<CourseRisk>,
     val cycleStartEpochDay: Long? = null,
@@ -51,7 +50,6 @@ data class CentiMessage(
     val action: BubbleAction = BubbleAction.NEXT,
 )
 
-/** Personalidad de Centi: reglas por prioridad con variantes elegidas de forma determinista por día. */
 object CentiSpeech {
 
     fun messages(ctx: SpeechContext): List<CentiMessage> {
@@ -62,7 +60,6 @@ object CentiSpeech {
         fun weightSuffix(t: SpeechTask) =
             t.weightPercent?.let { " (vale ${ValueFormats.number(it)}%)" }.orEmpty()
 
-        // 1. Tras completar.
         val done = ctx.justCompletedCount
         if (done != null) {
             out.add(
@@ -80,7 +77,6 @@ object CentiSpeech {
             )
         }
 
-        // 2. Todos los pasos de una tarea listos.
         pending.firstOrNull { it.stepsTotal > 0 && it.stepsDone == it.stepsTotal }?.let { t ->
             val q = "«${t.title}»"
             out.add(
@@ -100,7 +96,6 @@ object CentiSpeech {
             )
         }
 
-        // 3. Vencida más antigua.
         pending.firstOrNull { it.due.isBefore(today) }?.let { t ->
             val days = ChronoUnit.DAYS.between(t.due, today)
             val rel = if (days == 1L) "ayer" else "hace $days días"
@@ -120,7 +115,6 @@ object CentiSpeech {
             )
         }
 
-        // 4. Hoy.
         pending.firstOrNull { it.due == today }?.let { t ->
             val q = "«${t.title}»"
             val p = weightSuffix(t)
@@ -133,7 +127,6 @@ object CentiSpeech {
             )
         }
 
-        // 5. Mañana.
         pending.firstOrNull { it.due == today.plusDays(1) }?.let { t ->
             val q = "«${t.title}»"
             val p = weightSuffix(t)
@@ -149,7 +142,6 @@ object CentiSpeech {
             )
         }
 
-        // 5b. Hoy es buen día para empezar.
         pending.filter { t ->
             val w = t.weightPercent
             t.type.isAcademic && w != null && t.due.isAfter(today) &&
@@ -176,7 +168,6 @@ object CentiSpeech {
             )
         }
 
-        // 5c. Fecha por confirmar (solo se sabe la semana).
         pending.firstOrNull { it.dateEstimated && !it.due.isBefore(today) && !it.due.isAfter(today.plusDays(14)) }
             ?.let { t ->
                 val q = "«${t.title}»"
@@ -206,7 +197,6 @@ object CentiSpeech {
                 )
             }
 
-        // 5d. Semana pesada.
         val cs = ctx.cycleStartEpochDay
         val cw = ctx.cycleWeeks
         if (cs != null && cw != null) {
@@ -232,7 +222,6 @@ object CentiSpeech {
             }
         }
 
-        // 6. Examen de peso alto en la próxima semana.
         pending.firstOrNull { t ->
             val w = t.weightPercent
             t.type == EventType.EE && w != null && w >= 25.0 &&
@@ -257,7 +246,6 @@ object CentiSpeech {
             )
         }
 
-        // 7. Curso en riesgo.
         ctx.risks.maxByOrNull { it.needed }?.let { r ->
             val x = GradeMath.format1(r.needed)
             out.add(
@@ -275,7 +263,6 @@ object CentiSpeech {
             )
         }
 
-        // 8. Esta semana.
         val endOfWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
         pending.firstOrNull { it.due.isAfter(today.plusDays(1)) && !it.due.isAfter(endOfWeek) }?.let { t ->
             val q = "«${t.title}»"
@@ -292,7 +279,6 @@ object CentiSpeech {
             out.add(CentiMessage("WEEK", pick(variants, today, "WEEK"), t.title))
         }
 
-        // 9. Semana libre.
         if (pending.isNotEmpty() && pending.none { !it.due.isBefore(today) && !it.due.isAfter(today.plusDays(7)) }) {
             pending.firstOrNull { it.due.isAfter(today.plusDays(7)) }?.let { t ->
                 val q = "«${t.title}»"
@@ -313,7 +299,6 @@ object CentiSpeech {
             }
         }
 
-        // 10. Vacío.
         if (pending.isEmpty()) {
             out.add(
                 CentiMessage(
@@ -330,7 +315,6 @@ object CentiSpeech {
             )
         }
 
-        // 11. Saludo (siempre).
         val hour = ctx.now.hour
         val greeting = when (hour) {
             in 5..11 -> listOf("¡Buenos días, jefe! ¿Qué haremos hoy?", "Buenos días, jefe. Un paso a la vez.")

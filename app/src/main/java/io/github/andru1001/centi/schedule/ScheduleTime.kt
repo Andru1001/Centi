@@ -2,13 +2,10 @@ package io.github.andru1001.centi.schedule
 
 import java.text.Normalizer
 
-/** Rango de horas en minutos del día; `end` ≤ 1439. */
 data class TimeRange(val start: Int, val end: Int)
 
-/** Rango encontrado y su posición dentro de `ScheduleTime.normalize(text)`. */
 data class TimeMatch(val range: TimeRange, val matched: IntRange)
 
-/** Lectura tolerante de rangos horarios como "7–9 AM", "11:00 AM – 2:00 PM" o "07:00 - 09:00". */
 object ScheduleTime {
     private val MARKS = Regex("\\p{Mn}+")
     private val DASHES = Regex("[\\u2010-\\u2015\\u2212~]")
@@ -17,7 +14,6 @@ object ScheduleTime {
         "(?<![A-Z0-9])(\\d{1,2})(?:[:.](\\d{2}))?\\s*(AM|PM)?\\s*-\\s*(\\d{1,2})(?:[:.](\\d{2}))?(?!\\d)\\s*(AM|PM)?",
     )
 
-    /** Mayúsculas sin tildes, guiones unificados y AM/PM compactos. */
     fun normalize(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").uppercase()
             .replace(DASHES, "-").replace(MER, "$1M")

@@ -1,9 +1,8 @@
-// Generado por design/centi-anim/gen_centi_kotlin.py a partir de centi_manifest.json. No editar a mano.
+
 package io.github.andru1001.centi.centi
 
 import io.github.andru1001.centi.R
 
-/** Drawables de las piezas, en el mismo orden que [CentiRig.parts]. */
 internal val CENTI_DRAWABLES: IntArray = intArrayOf(
     R.drawable.centi_seg00,
     R.drawable.centi_antenna00_0,

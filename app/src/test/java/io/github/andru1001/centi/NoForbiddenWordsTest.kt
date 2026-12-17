@@ -4,7 +4,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** La app no usa las palabras "mazo", "carta(s)" ni "pata(s)" en textos visibles. */
 class NoForbiddenWordsTest {
     private val bad = Regex("(?i)\\b(mazo|cartas?|patas?)\\b")
 

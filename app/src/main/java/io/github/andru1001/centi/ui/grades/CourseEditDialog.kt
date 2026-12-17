@@ -24,7 +24,6 @@ import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.ui.components.ColorPicker
 
-/** Crear o editar un curso. El color sugerido es el primero libre del ciclo. */
 @Composable
 fun CourseEditDialog(
     initial: Course?,

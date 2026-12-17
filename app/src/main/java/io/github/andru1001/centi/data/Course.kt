@@ -11,12 +11,12 @@ data class Course(
     val cycleId: Long,
     val name: String,
     val shortName: String,
-    /** "" si no hay. */
+
     val code: String,
     val credits: Int,
-    /** 0..7, índice de la paleta de cursos. */
+
     val colorIndex: Int,
     val createdAt: Long,
-    /** Alias del horario ("TEC. DE MATERIALES") para emparejar al reimportar. */
+
     @ColumnInfo(defaultValue = "''") val scheduleName: String = "",
 )

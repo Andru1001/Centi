@@ -1,6 +1,5 @@
 package io.github.andru1001.centi.data
 
-/** Migración Room 2 → 3: horario, subtareas y adjuntos, sin perder datos. */
 object Migration2To3 {
     val SQL: List<String> = listOf(
         "CREATE TABLE IF NOT EXISTS `class_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `courseId` INTEGER NOT NULL, `dayOfWeek` INTEGER NOT NULL, `startMinute` INTEGER NOT NULL, `endMinute` INTEGER NOT NULL, `room` TEXT NOT NULL)",

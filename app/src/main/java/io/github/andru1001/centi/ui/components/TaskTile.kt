@@ -37,7 +37,6 @@ import io.github.andru1001.centi.util.DateFormats
 import io.github.andru1001.centi.util.valueLabel
 import java.time.LocalDate
 
-/** Tarjeta compacta: formato cuadrícula (pestaña Todas) o fila (Calendario). */
 @Composable
 fun TaskTile(
     event: Event,

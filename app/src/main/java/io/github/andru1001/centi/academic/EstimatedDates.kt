@@ -8,7 +8,6 @@ data class EstimatedDate(val date: LocalDate, val minuteOfDay: Int)
 data class EstimateTarget(val id: Long, val week: Int, val rule: DateRule, val epochDay: Long, val minute: Int)
 data class DateChange(val id: Long, val date: LocalDate, val minuteOfDay: Int)
 
-/** Fecha estimada de una evaluación de la semana N: 1.ª clase, 2.ª clase o viernes. */
 object EstimatedDates {
     const val FRIDAY_MINUTE = 23 * 60 + 59
 
@@ -28,7 +27,6 @@ object EstimatedDates {
         }
     }
 
-    /** AUTO siempre (sin horario equivale al viernes), SECOND con ≥ 2 sesiones, FRIDAY solo con horario. */
     fun options(startEpochDay: Long, week: Int, sessions: List<SessionSlot>): List<Pair<DateRule, EstimatedDate>> {
         val out = mutableListOf(DateRule.AUTO to forWeek(startEpochDay, week, sessions, DateRule.AUTO))
         if (sessions.size >= 2) out += DateRule.SECOND to forWeek(startEpochDay, week, sessions, DateRule.SECOND)
@@ -36,7 +34,6 @@ object EstimatedDates {
         return out
     }
 
-    /** Solo las que cambian de día o de hora. */
     fun recompute(startEpochDay: Long, sessions: List<SessionSlot>, targets: List<EstimateTarget>): List<DateChange> =
         targets.mapNotNull { t ->
             val e = forWeek(startEpochDay, t.week, sessions, t.rule)

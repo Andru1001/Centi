@@ -85,7 +85,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** Callbacks de la pantalla de revisión (para poder previsualizarla sin ViewModel). */
 class ImportActions(
     val onBack: () -> Unit = {},
     val onOcr: () -> Unit = {},

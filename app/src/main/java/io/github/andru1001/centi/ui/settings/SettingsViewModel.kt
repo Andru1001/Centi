@@ -31,7 +31,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.courseRepository.setCurrentCycle(id) }
     }
 
-    /** Crea o actualiza un ciclo; el nuevo puede marcarse como actual. */
     fun saveCycle(cycle: Cycle, makeCurrent: Boolean) {
         viewModelScope.launch {
             val id = container.courseRepository.saveCycle(cycle)

@@ -37,7 +37,6 @@ class NotificationHelper(private val context: Context) {
         )
     }
 
-    /** "Hoy es buen día para empezar": aviso de trabajos (nunca de clases). */
     @SuppressLint("MissingPermission")
     fun showStart(event: Event, course: Course?) {
         val requestCode = requestCode(event.id, START_CODE)

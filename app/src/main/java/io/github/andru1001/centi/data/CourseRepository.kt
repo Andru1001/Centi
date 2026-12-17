@@ -31,7 +31,6 @@ class CourseRepository(
     suspend fun saveCourse(c: Course): Long =
         if (c.id == 0L) courseDao.insert(c) else { courseDao.update(c); c.id }
 
-    /** Sus tareas quedan sin curso; se borran su horario y sus archivos. */
     suspend fun deleteCourse(c: Course) {
         val names = db.withTransaction {
             eventDao.detachCourse(c.id)
@@ -44,7 +43,6 @@ class CourseRepository(
         store.delete(names)
     }
 
-    /** Agrupa varias escrituras en una sola transacción. */
     suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction { block() }
 
     fun observeSessions(courseId: Long): Flow<List<ClassSession>> = sessionDao.observeByCourse(courseId)
@@ -63,7 +61,6 @@ class CourseRepository(
 
     fun observeCourseAttachments(courseId: Long): Flow<List<Attachment>> = attachmentDao.observeByCourse(courseId)
 
-    /** Adjunta el PDF del sílabo al curso, reemplazando el anterior (y su archivo). */
     suspend fun setSyllabus(courseId: Long, stored: StoredFile) {
         val old = db.withTransaction {
             val previous = attachmentDao.getByCourse(courseId).filter { it.kind == AttachmentKind.SYLLABUS }

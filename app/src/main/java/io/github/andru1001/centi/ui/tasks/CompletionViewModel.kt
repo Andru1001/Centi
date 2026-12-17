@@ -24,7 +24,6 @@ import java.time.ZoneId
 
 data class Celebration(val eventId: Long, val doneAfter: Int)
 
-/** Tareas hechas con `completedAt` dentro de la ventana del ciclo actual. */
 fun doneInCycleCount(events: List<Event>, cycle: Cycle?, zone: ZoneId = ZoneId.systemDefault()): Int {
     if (cycle == null) return 0
     val window = CycleMath.doneWindow(cycle.startEpochDay, cycle.weeks)
@@ -35,10 +34,6 @@ fun doneInCycleCount(events: List<Event>, cycle: Cycle?, zone: ZoneId = ZoneId.s
     }
 }
 
-/**
- * Con ámbito de la Activity (fuera del NavHost): completar, deshacer, pedir la nota
- * y recordar la celebración aunque se cambie de pestaña.
- */
 class CompletionViewModel(
     private val repository: EventRepository,
     courseRepository: CourseRepository,

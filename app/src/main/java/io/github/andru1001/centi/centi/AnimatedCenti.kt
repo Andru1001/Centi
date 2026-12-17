@@ -47,23 +47,17 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Poses y trazados reutilizables (nada se asigna en cada fotograma). */
 class CentiScratch {
     val path = Path()
     val eye = FloatArray(2)
 }
 
-/**
- * Controlador de Centi. `frameNanos` es el único estado que cambia por fotograma y solo se lee al dibujar.
- * Las peticiones de `play` se copian a campos normales dentro de la fase de dibujo.
- */
 @Stable
 class CentiController {
     internal val frameNanos = mutableLongStateOf(0L)
     private val requestSeq = mutableIntStateOf(0)
     private var requestMode = CentiMode.IDLE
 
-    // Campos de la fase de dibujo.
     internal var originNanos = 0L
     private var seenSeq = 0
     private var shotMode: CentiMode? = null
@@ -76,7 +70,6 @@ class CentiController {
     private val a = CentiPose()
     private val b = CentiPose()
 
-    /** WALK/HAPPY/ANGRY de una vez; IDLE cancela. Repetir reinicia. */
     fun play(mode: CentiMode) {
         requestMode = mode
         requestSeq.intValue = requestSeq.intValue + 1
@@ -89,7 +82,6 @@ class CentiController {
 
     internal fun requestCount(): Int = requestSeq.intValue
 
-    /** Milisegundos que le quedan a la animación de una vez (0 si no hay). */
     internal fun shotRemainingMs(now: Long): Long {
         val m = shotMode ?: return 0L
         val d = m.durationMs ?: return 0L
@@ -159,7 +151,6 @@ fun rememberCentiController(): CentiController = remember { CentiController() }
 private fun animationsOff(ctx: android.content.Context): Boolean =
     Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
-/** `true` si el usuario quitó las animaciones del sistema (One UI: "Quitar animaciones"). */
 @Composable
 fun rememberReduceMotion(): Boolean {
     val ctx = LocalContext.current
@@ -168,10 +159,6 @@ fun rememberReduceMotion(): Boolean {
     return off
 }
 
-/**
- * Centi animado a partir del logo original: un solo Canvas, el tiempo se lee solo al dibujar.
- * Sin recorte (`clip`) en el propio Centi: los saltitos suben unas unidades por encima del lienzo.
- */
 @Composable
 fun AnimatedCenti(
     width: Dp,
@@ -245,7 +232,6 @@ private fun Canvas.rotateAbout(degrees: Float, x: Float, y: Float) {
     translate(-x, -y)
 }
 
-/** Dibuja la pose en el lienzo de 520x400 (el llamador ya escaló). */
 fun DrawScope.drawCenti(
     sprites: List<ImageBitmap>,
     tint: ColorFilter,
@@ -255,7 +241,7 @@ fun DrawScope.drawCenti(
 ) {
     val parts = CentiRig.parts
     val canvas = drawContext.canvas
-    // 1. Patas y antenas: siguen a su segmento y giran sobre su unión.
+
     for (i in parts.indices) {
         val p = parts[i]
         if (p.kind == PartKind.SEG) continue
@@ -267,7 +253,7 @@ fun DrawScope.drawCenti(
         drawImage(sprites[i], Offset(p.left.toFloat(), p.top.toFloat()), colorFilter = tint)
         canvas.restore()
     }
-    // 2. Segmentos: cabeza primero, la cola encima.
+
     for (r in 0 until CentiRig.SEGMENTS) {
         val sg = SEG_PARTS[r]
         canvas.save()
@@ -276,7 +262,7 @@ fun DrawScope.drawCenti(
         drawImage(sprites[SEG_INDEX[r]], Offset(sg.left.toFloat(), sg.top.toFloat()), colorFilter = tint)
         canvas.restore()
     }
-    // 3. Ojo, ceja y símbolo de enojo, con la transformación de la cabeza.
+
     val head = SEG_PARTS[0]
     val ex = CentiRig.EYE_X
     val ey = CentiRig.EYE_Y
@@ -322,7 +308,7 @@ fun DrawScope.drawCenti(
         }
         canvas.restore()
     }
-    // 4. Destellos alrededor del ojo transformado.
+
     if (pose.stars > 0f) {
         CentiMotion.eyeCenter(pose, scratch.eye)
         drawStar(scratch.path, color, scratch.eye[0] - 90f, scratch.eye[1] - 120f, 22f * pose.stars)

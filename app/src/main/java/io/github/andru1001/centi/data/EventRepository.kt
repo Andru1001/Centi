@@ -9,7 +9,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
-/** Único punto de escritura: guarda y programa/cancela recordatorios. */
 class EventRepository(
     private val db: AppDatabase,
     private val dao: EventDao,
@@ -18,7 +17,7 @@ class EventRepository(
     private val store: AttachmentStore,
     private val scheduler: ReminderScheduler,
 ) {
-    // Serializa completar/deshacer para que "Deshacer" nunca se adelante a la marca.
+
     private val mutex = Mutex()
 
     fun observeAll(): Flow<List<Event>> = dao.observeAll()
@@ -41,7 +40,6 @@ class EventRepository(
         return id
     }
 
-    /** Guarda la tarea con sus pasos y archivos en una sola transacción. */
     suspend fun saveWithExtras(
         event: Event,
         steps: List<SubtaskDraft>,
@@ -101,7 +99,6 @@ class EventRepository(
     fun observeAttachments(eventId: Long): Flow<List<Attachment>> = attachmentDao.observeByEvent(eventId)
     suspend fun getAttachments(eventId: Long): List<Attachment> = attachmentDao.getByEvent(eventId)
 
-    /** Borrado real: solo desde Editar. Los archivos se borran después de la transacción. */
     suspend fun delete(event: Event) {
         scheduler.cancel(event.id)
         val names = db.withTransaction {
@@ -114,19 +111,16 @@ class EventRepository(
         store.delete(names)
     }
 
-    /** Completar = HECHA con fecha; ya no se borra. */
     suspend fun markDone(event: Event) = mutex.withLock {
         scheduler.cancel(event.id)
         dao.markDone(event.id, System.currentTimeMillis())
     }
 
-    /** Desde la acción de la notificación, donde solo se conoce el id. */
     suspend fun markDoneById(id: Long) = mutex.withLock {
         scheduler.cancel(id)
         dao.markDone(id, System.currentTimeMillis())
     }
 
-    /** Deshacer: vuelve a pendiente (con la nota que tenía antes) y reprograma. */
     suspend fun undoDone(original: Event) = mutex.withLock {
         dao.markPending(original.id, original.grade)
         scheduler.schedule(original.copy(status = EventStatus.PENDING, completedAt = null))
@@ -142,7 +136,6 @@ class EventRepository(
 
     suspend fun getEstimatedPending(courseId: Long): List<Event> = dao.getEstimatedPending(courseId)
 
-    /** Aplica fechas recalculadas (conservan la marca de estimada) y reprograma sus avisos. Devuelve cuántas cambiaron. */
     suspend fun applyDateChanges(changes: List<DateChange>): Int {
         var n = 0
         for (c in changes) {

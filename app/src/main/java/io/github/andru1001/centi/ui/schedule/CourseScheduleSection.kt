@@ -31,7 +31,6 @@ import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.schedule.ScheduleFormats
 import io.github.andru1001.centi.ui.theme.CentiTheme
 
-/** Sección "Horario" del detalle del curso: clases semanales y oferta de recalcular fechas estimadas. */
 @Composable
 fun CourseScheduleSection(
     sessions: List<ClassSession>,

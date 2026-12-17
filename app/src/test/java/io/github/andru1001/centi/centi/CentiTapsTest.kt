@@ -14,7 +14,7 @@ class CentiTapsTest {
         }
         assertEquals(TapReaction.ANGRY, r[9].reaction)
         assertEquals(TapReaction.NONE, c.register(900L + 500L).reaction)
-        // Tras el enfriamiento vuelve a contar desde 1.
+
         val after = c.register(900L + 3_000L)
         assertEquals(TapReaction.NONE, after.reaction)
         assertEquals(1, after.count)

@@ -47,7 +47,6 @@ import io.github.andru1001.centi.ocr.SubtaskSuggestion
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.util.ValueFormats
 
-/** Sección "Pasos" de la pantalla de edición: lista editable, sugerencias de rúbrica y aviso de "todos listos". */
 @Composable
 fun StepsSection(
     steps: List<SubtaskDraft>,

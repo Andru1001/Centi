@@ -5,7 +5,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 class CycleMathTest {
-    private val start = 20689L // lunes 24-ago-2026
+    private val start = 20689L
 
     @Test fun start_isMonday() = assertEquals(LocalDate.of(2026, 8, 24), CycleMath.monday(start))
 

@@ -20,10 +20,6 @@ sealed interface ScheduleParseResult {
     data object NoBlocks : ScheduleParseResult
 }
 
-/**
- * Lee la captura del horario por posiciones: cabecera de días (rejilla de columnas por mínimos cuadrados),
- * eje de horas a la izquierda y bloques con nombre abreviado + hora/aula. No registra nunca el texto leído.
- */
 object ScheduleParser {
     private val MARKS = Regex("\\p{Mn}+")
     private val DAYS = mapOf(
@@ -149,7 +145,6 @@ object ScheduleParser {
         return ScheduleParseResult.Ok(out.sortedWith(compareBy({ it.dayOfWeek }, { it.start })))
     }
 
-    /** Hora (0..24) del eje en la posición y, redondeada a 30 min, en minutos. */
     private fun yToMinutes(pts: List<Pair<Float, Float>>, y: Float): Int {
         val my = pts.map { it.first.toDouble() }.average()
         val mh = pts.map { it.second.toDouble() }.average()

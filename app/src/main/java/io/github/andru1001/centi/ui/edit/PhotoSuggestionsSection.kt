@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.andru1001.centi.R
 
-/** Botones para elegir foto, tomar foto o elegir PDF, con miniatura y estado de la lectura. */
 @Composable
 fun PhotoSuggestionsSection(
     photo: PhotoUi,

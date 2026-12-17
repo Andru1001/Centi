@@ -105,8 +105,7 @@ class CentiSpeechTest {
         assertEquals("FREE_WEEK", m[0].key)
     }
 
-
-    private val cycleStart = 20689L // lunes 2026-08-24
+    private val cycleStart = 20689L
 
     @Test
     fun startToday() {
@@ -116,10 +115,10 @@ class CentiSpeechTest {
         assertEquals(listOf("TODAY", "START_TODAY"), m.map { it.key }.take(2))
         val s = m[1]
         assertTrue(s.text, s.text.contains("30%") && s.text.contains("14 días"))
-        // Creada hoy después de la fecha sugerida: no es hoy.
+
         val late = ee.copy(createdOn = LocalDate.of(2026, 10, 7))
         assertFalse(CentiSpeech.messages(ctx(listOf(late))).any { it.key == "START_TODAY" })
-        // Un evento no cuenta.
+
         val ev = ee.copy(type = EventType.CHARLA)
         assertFalse(CentiSpeech.messages(ctx(listOf(ev))).any { it.key == "START_TODAY" })
     }
@@ -150,7 +149,7 @@ class CentiSpeechTest {
         assertTrue(m.text, m.text.contains("2 exámenes"))
         assertTrue(m.text, m.text.contains("40%"))
         assertEquals("semana 8", m.highlight)
-        // Sin datos del ciclo no aparece.
+
         assertFalse(CentiSpeech.messages(ctx(listOf(a, b))).any { it.key == "HEAVY_WEEK" })
     }
 

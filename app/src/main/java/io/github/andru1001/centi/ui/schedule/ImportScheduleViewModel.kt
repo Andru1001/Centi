@@ -60,7 +60,7 @@ data class GroupUi(
     val sessions: List<SessionDraft>,
     val target: Target,
     val newName: String,
-    /** Clases que ya tiene el curso destino y que se sustituirían. */
+
     val replacing: Int = 0,
 )
 
@@ -68,7 +68,7 @@ data class ScheduleImportUi(
     val status: ScheduleStatus = ScheduleStatus.PICKING,
     val groups: List<GroupUi> = emptyList(),
     val courses: List<Course> = emptyList(),
-    /** Tareas con fecha estimada que cambiarían con este horario. */
+
     val recomputeCount: Int = 0,
     val recompute: Boolean = true,
     val saving: Boolean = false,
@@ -80,7 +80,6 @@ data class ScheduleImportUi(
             groups.none { it.target == Target.New && it.newName.isBlank() }
 }
 
-/** Importa el horario desde una captura (imagen o PDF) con OCR por posiciones y pantalla de revisión. */
 class ImportScheduleViewModel(
     application: Application,
     private val container: AppContainer,
@@ -97,7 +96,6 @@ class ImportScheduleViewModel(
     private var existingSessions: Map<Long, List<ClassSession>> = emptyMap()
     private var estimatedEvents: Map<Long, List<Event>> = emptyMap()
 
-    /** true solo la primera vez: lanza el selector una única vez (sobrevive a la rotación). */
     fun shouldLaunchPicker(): Boolean {
         if (pickRequested) return false
         pickRequested = true
@@ -110,7 +108,6 @@ class ImportScheduleViewModel(
         read(uri)
     }
 
-    /** Vuelve a pedir otra captura (desde los mensajes de error). */
     fun pickAgain() {
         started = false
         pickRequested = false
@@ -187,7 +184,6 @@ class ImportScheduleViewModel(
         _ui.value = derive(ScheduleImportUi(ScheduleStatus.REVIEW, groups, courses))
     }
 
-    /** Recalcula "sustituye N clases" y cuántas fechas estimadas cambiarían. */
     private fun derive(st: ScheduleImportUi): ScheduleImportUi {
         val groups = st.groups.map { g ->
             val replacing = (g.target as? Target.Existing)?.let { existingSessions[it.courseId]?.size } ?: 0
@@ -238,7 +234,6 @@ class ImportScheduleViewModel(
 
     fun setRecompute(value: Boolean) = _ui.update { it.copy(recompute = value) }
 
-    /** Guarda el horario (cursos nuevos incluidos) y, si se pidió, recalcula las fechas estimadas. */
     fun save(onDone: (updated: Int) -> Unit) {
         val st = _ui.value
         val current = cycle ?: return
@@ -248,7 +243,7 @@ class ImportScheduleViewModel(
             val repo = container.courseRepository
             val now = System.currentTimeMillis()
             val used = courses.map { it.colorIndex }.toMutableSet()
-            // Curso destino -> (nombre leído, clases). Varios grupos al mismo curso se juntan.
+
             val result = LinkedHashMap<Long, Pair<String, MutableList<SessionDraft>>>()
             repo.inTransaction {
                 for (g in st.groups) {

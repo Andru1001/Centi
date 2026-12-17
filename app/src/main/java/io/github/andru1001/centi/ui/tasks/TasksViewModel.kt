@@ -26,11 +26,10 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Estado compartido por las pestañas Inicio y Todas. */
 data class TasksUi(
-    /** Pendientes ordenadas por fecha y hora (las vencidas primero). */
+
     val pending: List<Event> = emptyList(),
-    /** Hechas, de la más reciente a la más antigua. */
+
     val done: List<Event> = emptyList(),
     val courses: Map<Long, Course> = emptyMap(),
     val cycle: Cycle? = null,
@@ -38,11 +37,10 @@ data class TasksUi(
     val today: LocalDate = LocalDate.now(),
     val now: LocalDateTime = LocalDateTime.now(),
     val risks: List<CourseRisk> = emptyList(),
-    /** Progreso de pasos por tarea (solo las que tienen pasos). */
+
     val subtaskProgress: Map<Long, SubtaskCount> = emptyMap(),
 )
 
-/** Cursos del ciclo con nota pendiente y `13 < necesita <= 20`. */
 fun computeRisks(courses: Collection<Course>, events: List<Event>, cycle: Cycle?): List<CourseRisk> {
     if (cycle == null) return emptyList()
     return courses.filter { it.cycleId == cycle.id }.mapNotNull { course ->
@@ -83,14 +81,12 @@ class TasksViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUi())
 
-    /** Día hasta el que Centi se calla (epochDay), o null. */
     val centiHiddenUntil: StateFlow<Long?> = settings.centiHiddenUntil
 
     fun refreshToday() {
         clock.value = LocalDateTime.now()
     }
 
-    /** "Confirmar fecha": la fecha elegida deja de ser estimada (se conserva la hora). */
     fun confirmDate(event: Event, date: LocalDate) {
         viewModelScope.launch {
             repository.save(event.copy(dueDateEpochDay = date.toEpochDay(), dateEstimated = false))

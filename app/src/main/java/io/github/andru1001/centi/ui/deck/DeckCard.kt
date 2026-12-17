@@ -62,16 +62,10 @@ import java.time.LocalDate
 
 private val CardShape = RoundedCornerShape(20.dp)
 
-/** Altura de la banda visible de cada tarjeta que está detrás. */
 val STRIPE_HEIGHT = 34.dp
 
-/** Tinte del color del curso por profundidad (1..4) en las franjas traseras. */
 private val BACK_TINT = floatArrayOf(0.14f, 0.20f, 0.26f, 0.32f)
 
-/**
- * Cara de la tarjeta: cabecera (curso y valor), insignia y título con autoajuste, y un bloque inferior
- * (fecha y cuenta atrás) que se mide primero y nunca se recorta.
- */
 @Composable
 fun DeckCardFace(
     event: Event,
@@ -108,7 +102,7 @@ fun DeckCardFace(
                     .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                     .padding(16.dp),
             ) {
-                // Cabecera: curso a la izquierda, valor a la derecha.
+
                 Row(verticalAlignment = Alignment.Top) {
                     Row(
                         Modifier.weight(1f),
@@ -129,7 +123,6 @@ fun DeckCardFace(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                // Grupo que se encoge: insignia + título.
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = event.type.badgeText,
@@ -157,7 +150,6 @@ fun DeckCardFace(
                 }
                 Spacer(Modifier.height(8.dp))
 
-                // Bloque inferior: nunca se recorta.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = DateFormats.cardDate(event.dueDate) + (week?.let { " · Semana $it" } ?: "") +
@@ -216,7 +208,6 @@ fun DeckCardFace(
     }
 }
 
-/** Botón visual; el toque lo resuelve la capa de gestos del mazo por posición. */
 @Composable
 private fun ConfirmDateButton(accent: Color, modifier: Modifier = Modifier) {
     Surface(
@@ -265,10 +256,6 @@ private fun CornerValue(big: String, small: String, accent: Color, modifier: Mod
     }
 }
 
-/**
- * Franja de una tarea que está detrás en la pila: tono del color del curso escalonado por profundidad,
- * borde y sombra propios, y arriba punto + nombre corto + título + valor (y "+N" si quedan más).
- */
 @Composable
 fun DeckStripe(
     event: Event,
@@ -294,7 +281,7 @@ fun DeckStripe(
         border = BorderStroke(1.dp, accent.copy(alpha = if (centi.dark) 0.5f else 0.6f)),
         shadowElevation = 3.dp,
     ) {
-        // El Row no puede ser hijo directo del Surface: heredaría el tamaño mínimo y se estiraría.
+
         Box(Modifier.fillMaxSize()) {
             Row(
                 Modifier

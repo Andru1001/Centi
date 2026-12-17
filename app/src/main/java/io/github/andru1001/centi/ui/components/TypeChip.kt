@@ -15,7 +15,6 @@ import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import io.github.andru1001.centi.ui.theme.TypeColors
 
-/** Chip de tipo: claro = fondo del color y texto blanco; oscuro = fondo claro del tipo y texto `#1D1B20`. */
 @Composable
 fun TypeChip(type: EventType, modifier: Modifier = Modifier, text: String = type.abbr.ifEmpty { type.label }) {
     val dark = LocalCentiColors.current.dark

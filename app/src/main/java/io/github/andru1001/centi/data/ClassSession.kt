@@ -8,12 +8,12 @@ import androidx.room.PrimaryKey
 data class ClassSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val courseId: Long,
-    /** 1 = lunes … 7 = domingo. */
+
     val dayOfWeek: Int,
-    /** Minutos desde las 0:00. */
+
     val startMinute: Int,
-    /** Máximo 1439. */
+
     val endMinute: Int,
-    /** "O2-504", "Virtual 59" o "". */
+
     val room: String,
 )

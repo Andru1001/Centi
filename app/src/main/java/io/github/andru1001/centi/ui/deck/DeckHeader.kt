@@ -47,7 +47,6 @@ import io.github.andru1001.centi.ui.theme.CourseColors
 import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import java.time.LocalDate
 
-/** Marca "centi" y acceso a Ajustes (con aviso rojo si falta algún permiso). */
 @Composable
 fun DeckHeader(permissionsMissing: Boolean, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -80,7 +79,6 @@ fun DeckHeader(permissionsMissing: Boolean, onOpenSettings: () -> Unit, modifier
     }
 }
 
-/** "Semana 7 de 16 · ciclo 2026-2", "1 de 9" y barra de progreso del ciclo. */
 @Composable
 fun DeckCycleLine(cycle: Cycle?, today: LocalDate, cardText: String?, modifier: Modifier = Modifier) {
     val status = cycle?.let { CycleMath.status(it.startEpochDay, it.weeks, today) }
@@ -133,7 +131,6 @@ fun DeckCycleLine(cycle: Cycle?, today: LocalDate, cardText: String?, modifier: 
     }
 }
 
-/** Chips: Todos, uno por curso con pendientes y "★ Eventos". */
 @Composable
 fun DeckFilterChips(
     courses: List<Course>,

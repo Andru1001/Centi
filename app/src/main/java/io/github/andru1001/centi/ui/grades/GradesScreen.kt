@@ -134,7 +134,7 @@ fun GradesContent(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            // Espacio inferior para que el botón + no tape la última tarjeta.
+
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -213,7 +213,6 @@ private fun GradesHeader(ui: GradesUi, celebrateKey: Long) {
     }
 }
 
-/** Texto con la parte `bold` en negrita. */
 fun boldPart(line: CourseLine): AnnotatedString = buildAnnotatedString {
     val b = line.bold
     val i = if (b == null) -1 else line.text.indexOf(b)

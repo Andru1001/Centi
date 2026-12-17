@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object PdfLoader {
-    /** Renderiza las primeras [maxPages] páginas sobre fondo blanco (lado mayor ~[maxSide] px). */
+
     suspend fun renderPages(
         context: Context,
         uri: Uri,
@@ -38,16 +38,12 @@ object PdfLoader {
             try {
                 fd.close()
             } catch (_: Exception) {
-                // Ya cerrado por PdfRenderer.
+
             }
         }
         pages
     }
 
-    /**
-     * Renderiza las páginas **de una en una** y recicla cada bitmap tras [block],
-     * para no tener varias páginas grandes en memoria. [block] recibe el n.º de página (desde 1).
-     */
     suspend fun forEachPage(
         context: Context,
         uri: Uri,
@@ -86,7 +82,7 @@ object PdfLoader {
             try {
                 fd.close()
             } catch (_: Exception) {
-                // Ya cerrado por PdfRenderer.
+
             }
         }
     }

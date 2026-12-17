@@ -2,7 +2,6 @@ package io.github.andru1001.centi.syllabus
 
 import java.text.Normalizer
 
-/** Modalidad grupal/individual a partir de la columna "Calificación" del sílabo. */
 object Modality {
     private val MARKS = Regex("\\p{Mn}+")
     private val PCT = Regex("(\\d{1,3})\\s*%\\s*(grupal|individual)")

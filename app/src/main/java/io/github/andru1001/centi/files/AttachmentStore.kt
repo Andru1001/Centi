@@ -18,13 +18,11 @@ data class StoredFile(
     val sizeBytes: Long,
 )
 
-/** Guarda los adjuntos en el almacenamiento interno de la app (`filesDir/attachments`). */
 class AttachmentStore(private val context: Context) {
 
     val dir: File
         get() = File(context.filesDir, "attachments").apply { mkdirs() }
 
-    /** Copia el contenido de [uri] a un archivo interno. Solo PDF e imágenes, hasta [MAX_BYTES]. */
     suspend fun copy(uri: Uri, fallbackMime: String? = null): Result<StoredFile> = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         var displayName = ""
@@ -39,7 +37,7 @@ class AttachmentStore(private val context: Context) {
                 }
             }
         } catch (_: Exception) {
-            // Sin metadatos: se sigue con lo que haya.
+
         }
         val mime = resolver.getType(uri) ?: fallbackMime ?: guessMime(displayName)
         if (mime == null || !(mime == "application/pdf" || mime.startsWith("image/"))) {
@@ -99,7 +97,6 @@ class AttachmentStore(private val context: Context) {
         for (n in names) runCatching { file(n).delete() }
     }
 
-    /** Borra archivos huérfanos (que no están en [keep]) con más de [olderThanMs] de antigüedad. */
     fun sweep(keep: Set<String>, olderThanMs: Long = 24 * 3600_000L) {
         val limit = System.currentTimeMillis() - olderThanMs
         dir.listFiles()?.forEach { f ->

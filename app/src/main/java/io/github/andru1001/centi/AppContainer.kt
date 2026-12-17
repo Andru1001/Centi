@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** DI manual. */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
@@ -48,12 +47,10 @@ class AppContainer(context: Context) {
         database.classSessionDao(), database.attachmentDao(), attachmentStore,
     )
 
-    /** Limpia archivos huérfanos de cierres inesperados. */
     suspend fun sweepAttachments() {
         attachmentStore.sweep(database.attachmentDao().getAllFileNames().toSet())
     }
 
-    /** Cambia el ajuste y reprograma los avisos con las nuevas reglas. */
     fun setStartNudges(value: Boolean) {
         settings.setStartNudges(value)
         applicationScope.launch { repository.rescheduleAll() }

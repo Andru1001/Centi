@@ -3,7 +3,6 @@ package io.github.andru1001.centi.syllabus
 import io.github.andru1001.centi.data.EventType
 import java.text.Normalizer
 
-/** Convierte el texto "Tipo de evaluación" del sílabo en un tipo de tarea. Gana la primera regla que case. */
 object SyllabusTypeMapper {
     private val MARKS = Regex("\\p{Mn}+")
 

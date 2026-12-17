@@ -46,9 +46,9 @@ data class ImportRow(
     val weight: Double,
     val modality: String,
     val duplicate: Boolean,
-    /** true si la fecha sale de la semana (viernes); false si la eligió el usuario. */
+
     val estimated: Boolean = true,
-    /** Hora del día de la fecha (la de inicio de la 1.ª clase si hay horario; si no, 23:59). */
+
     val minute: Int = EstimatedDates.FRIDAY_MINUTE,
 )
 
@@ -66,7 +66,7 @@ data class ImportUi(
     val cycles: List<Cycle> = emptyList(),
     val rows: List<ImportRow> = emptyList(),
     val duplicates: Int = 0,
-    /** Clases del curso existente (vacío si no hay horario). */
+
     val sessions: List<SessionSlot> = emptyList(),
 ) {
     val hasSchedule: Boolean get() = sessions.isNotEmpty()
@@ -89,14 +89,12 @@ class ImportSyllabusViewModel(
     private var started = false
     private var pickRequested = false
 
-    /** true solo la primera vez: lanza el selector de PDF una única vez (sobrevive a la rotación). */
     fun shouldLaunchPicker(): Boolean {
         if (pickRequested) return false
         pickRequested = true
         return true
     }
 
-    /** Con el PDF elegido. Solo la primera vez (sobrevive a la rotación). */
     fun onPicked(picked: Uri) {
         if (started) return
         started = true
@@ -213,7 +211,6 @@ class ImportSyllabusViewModel(
 
     fun setInclude(index: Int, include: Boolean) = updateRow(index) { it.copy(include = include && it.date != null) }
 
-    /** Edición desde el diálogo: título, tipo, semana (recalcula la fecha) y peso. */
     fun editRow(index: Int, title: String, type: EventType, week: Int?, weight: Double) {
         val cycle = _ui.value.cycle
         val sessions = _ui.value.sessions
@@ -240,15 +237,13 @@ class ImportSyllabusViewModel(
         it.copy(date = date, estimated = false, include = true, minute = EstimatedDates.FRIDAY_MINUTE)
     }
 
-    /** Crea (o actualiza) el curso y todas las tareas marcadas en una sola transacción. */
-    /** [onDone] recibe cuántas tareas se crearon y si el PDF quedó adjunto al curso. */
     fun create(onDone: (Int, Boolean) -> Unit) {
         val st = _ui.value
         if (!st.canCreate) return
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val rows = st.rows.filter { it.include && it.date != null }
-            // El permiso del URI sigue vigente aquí; si falla se importan las tareas igual.
+
             val stored = uri?.let { container.attachmentStore.copy(it, "application/pdf").getOrNull() }
             var savedCourseId = 0L
             container.database.withTransaction {

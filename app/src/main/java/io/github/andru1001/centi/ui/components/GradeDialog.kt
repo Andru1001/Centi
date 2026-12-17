@@ -23,7 +23,6 @@ import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.util.valueLabel
 
-/** "¿Qué nota sacaste?" al completar una tarea académica con peso. */
 @Composable
 fun GradeDialog(
     event: Event,

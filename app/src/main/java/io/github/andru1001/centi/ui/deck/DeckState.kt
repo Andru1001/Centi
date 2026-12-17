@@ -30,40 +30,31 @@ const val SCALE_STEP = 0.035f
 const val OUT_MS = 150
 const val RETURN_MS = 260
 
-/** Fase del gesto de la tarjeta superior. */
 enum class DeckPhase { IDLE, DRAGGING, OUT, RETURN }
 
 @Composable
 fun rememberDeckState(): DeckState = remember { DeckState() }
 
-/**
- * Estado del gesto de la tarjeta superior. Al lanzarla sale hacia un lado (OUT) y vuelve (RETURN) pasando
- * detrás de las demás hasta su sitio al fondo de la pila; al terminar se avanza la tarjeta superior.
- */
 @Stable
 class DeckState {
     val offset = Animatable(Offset.Zero, Offset.VectorConverter)
     val returnProgress = Animatable(0f)
     private val velocityTracker = VelocityTracker()
 
-    /** Posición objetivo del dedo; evita leer el valor animado entre `snapTo` encolados. */
     private var target = Offset.Zero
     private var throwJob: Job? = null
 
     var phase by mutableStateOf(DeckPhase.IDLE)
         private set
 
-    /** Lado al que se lanzó la tarjeta (+1 derecha, -1 izquierda). */
     var throwSign by mutableStateOf(1f)
         private set
 
-    /** Fondo de la pila al que vuelve la tarjeta lanzada: min(n - 1, MAX_BACK). */
     var returnTarget by mutableStateOf(0)
         private set
 
     val isIdle: Boolean get() = phase == DeckPhase.IDLE && offset.value == Offset.Zero
 
-    /** Pasa a la siguiente tarea con la misma secuencia que un lanzamiento (accesibilidad). */
     fun throwNow(scope: CoroutineScope, widthPx: Float, n: Int, onThrown: () -> Unit) {
         if (phase == DeckPhase.OUT || phase == DeckPhase.RETURN || phase == DeckPhase.DRAGGING) return
         launchThrow(scope, widthPx, n, direction = 1f, extraY = 0f, onThrown = onThrown)
@@ -87,7 +78,7 @@ class DeckState {
             )
             phase = DeckPhase.RETURN
             returnProgress.animateTo(1f, tween(RETURN_MS, easing = FastOutSlowInEasing))
-            // Sin suspensión entre estas líneas: la tarjeta siguiente ya está arriba cuando se reinicia todo.
+
             onThrown()
             offset.snapTo(Offset.Zero)
             returnProgress.snapTo(0f)
@@ -125,7 +116,7 @@ class DeckState {
         detectDragGestures(
             onDragStart = {
                 if (phase == DeckPhase.OUT || phase == DeckPhase.RETURN) {
-                    // Terminar al instante el lanzamiento pendiente.
+
                     throwJob?.cancel()
                     onThrown()
                     target = Offset.Zero

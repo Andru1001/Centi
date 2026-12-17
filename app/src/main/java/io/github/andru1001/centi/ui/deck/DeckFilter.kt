@@ -1,6 +1,5 @@
 package io.github.andru1001.centi.ui.deck
 
-/** Filtro de los chips de Inicio. */
 sealed interface DeckFilter {
     data object All : DeckFilter
     data object Events : DeckFilter

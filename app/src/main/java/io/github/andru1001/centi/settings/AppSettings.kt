@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Ajustes en SharedPreferences `centi_settings`, expuestos como StateFlow. */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("centi_settings", Context.MODE_PRIVATE)
 
@@ -29,7 +28,7 @@ class AppSettings(context: Context) {
     val centiHiddenUntil: StateFlow<Long?> = _centiHiddenUntil
 
     init {
-        // Ajuste de v2 sustituido por los ciclos.
+
         if (prefs.contains(KEY_OLD_CYCLE_START)) prefs.edit().remove(KEY_OLD_CYCLE_START).apply()
     }
 

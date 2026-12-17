@@ -2,7 +2,6 @@ package io.github.andru1001.centi.academic
 
 import java.time.LocalDate
 
-/** Frase de la cabecera de Notas. `done`/`total` = evaluaciones (tareas académicas) de los cursos del ciclo. */
 object GradesHeadline {
     fun text(done: Int, total: Int, courses: Int, today: LocalDate): String {
         if (total <= 0) return "Aún no hay evaluaciones en este ciclo. Importa un sílabo para empezar."

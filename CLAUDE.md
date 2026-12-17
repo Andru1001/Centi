@@ -7,6 +7,9 @@
 - `researcher` (Haiku): busca docs/versiones y localiza código.
 Para cada funcionalidad: researcher (si hace falta) → planner → builder → revisión.
 
+## Reglas de código
+- No escribir comentarios en el código (ni `//`, ni `/* */`, ni KDoc, ni `<!-- -->`, ni `#` en scripts o configuración). Solo código.
+
 ## Producto
 - Dispositivo objetivo: Samsung Galaxy S25 Ultra (Android 15+/One UI).
 - Tareas académicas (examen, práctica, laboratorio, trabajo, informe, sustentación, evaluación continua, participación, tarea; con abreviatura y peso en %) y eventos (congreso, charla, taller, etc.), agrupadas por curso dentro de un ciclo académico. En Inicio se ven como tarjetas apiladas; la app no usa las palabras "mazo", "carta" ni "pata" (lo comprueba `NoForbiddenWordsTest`).

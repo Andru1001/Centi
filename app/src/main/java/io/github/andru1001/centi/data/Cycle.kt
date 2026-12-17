@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 data class Cycle(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    /** Lunes de la semana 1. */
+
     val startEpochDay: Long,
     val weeks: Int,
     val isCurrent: Boolean,

@@ -8,11 +8,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Todos los desplazamientos posibles (para cancelar). Siempre < 10 por el requestCode. */
 val ALL_REMINDER_OFFSETS = listOf(7, 3, 2, 1)
 val REMINDER_TIME: LocalTime = LocalTime.of(9, 0)
 
-/** Días de aviso según el peso de la tarea (REQ §9). */
 fun reminderOffsets(type: EventType, valueKind: ValueKind, value: Double?, weighted: Boolean): List<Int> = when {
     !weighted -> listOf(2, 1)
     !type.isAcademic -> listOf(1)
@@ -22,10 +20,6 @@ fun reminderOffsets(type: EventType, valueKind: ValueKind, value: Double?, weigh
     else -> listOf(1)
 }
 
-/**
- * Devuelve pares (offset en días, instante) a las 9:00 locales de [dueDate] menos offset,
- * solo para los que están en el futuro respecto a [now].
- */
 fun computeTriggers(
     dueDate: LocalDate,
     offsets: List<Int>,

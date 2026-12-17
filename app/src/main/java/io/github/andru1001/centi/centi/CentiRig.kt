@@ -1,9 +1,8 @@
-// Generado por design/centi-anim/gen_centi_kotlin.py a partir de centi_manifest.json. No editar a mano.
+
 package io.github.andru1001.centi.centi
 
 enum class PartKind { SEG, LEG, ANTENNA }
 
-/** Pieza del logo en el lienzo de 520x400: posición del sprite, pivote (centro de masa) y unión con su segmento. */
 class RigPart(
     val name: String,
     val kind: PartKind,
@@ -27,7 +26,6 @@ object CentiRig {
     const val EYE_Y = 305.2f
     const val EYE_R = 8.9f
 
-    /** En el orden del manifest (= orden de CENTI_DRAWABLES). */
     val parts: List<RigPart> = listOf(
         RigPart("centi_seg00", PartKind.SEG, 0, 0, 35, 255, 108, 97, 88.1f, 303.0f, 88.1f, 303.0f),
         RigPart("centi_antenna00_0", PartKind.ANTENNA, 0, 0, 67, 203, 43, 59, 89.3f, 230.7f, 98.0f, 257.0f),
