@@ -87,10 +87,14 @@ import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.PartsResult
 import io.github.andru1001.centi.academic.SimEval
 import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.GradePart
+import io.github.andru1001.centi.data.PartsMode
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.ui.components.AttachmentRow
 import io.github.andru1001.centi.ui.components.TypeChip
@@ -276,7 +280,20 @@ fun CourseDetailScreen(
                     simText = ui.simulation?.texts?.get(event.id).orEmpty(),
                     simError = ui.simulation?.errors?.contains(event.id) == true,
                     onSim = { viewModel.setSim(event.id, it) },
+                    partResult = ui.partResults[event.id],
                 )
+                val simUi = ui.simulation
+                if (simUi != null && ui.partResults.containsKey(event.id)) {
+                    ui.parts[event.id].orEmpty().filter { it.score == null }.forEach { part ->
+                        PartSimRow(
+                            mode = event.partsMode,
+                            part = part,
+                            text = simUi.partTexts[part.id].orEmpty(),
+                            error = simUi.partErrors.contains(part.id),
+                            onChange = { viewModel.setSimPart(part.id, it) },
+                        )
+                    }
+                }
                 HorizontalDivider()
             }
             item {
@@ -600,6 +617,7 @@ private fun EvaluationRow(
     simText: String = "",
     simError: Boolean = false,
     onSim: (String) -> Unit = {},
+    partResult: PartsResult? = null,
 ) {
     val simRow = simulating && event.grade == null
     Row(
@@ -623,6 +641,7 @@ private fun EvaluationRow(
             }
             val sub = listOfNotNull(
                 week?.let { "Sem. $it" },
+                if (event.valueKind == ValueKind.PERCENT && !ValueOf.isTotal(event.valueOf)) ValueOf.normalize(event.valueOf) else null,
                 if (event.isDone) null else "pendiente",
             ).joinToString(" · ")
             if (sub.isNotEmpty()) {
@@ -647,6 +666,8 @@ private fun EvaluationRow(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                 )
+            } else if (partResult != null) {
+                PartsGradeCell(partResult, Modifier.width(96.dp).padding(start = 12.dp))
             } else {
                 val tertiary = MaterialTheme.colorScheme.tertiary
                 val simDescription = stringResource(R.string.sim_field_desc)
@@ -681,7 +702,9 @@ private fun EvaluationRow(
                 onCommit = onWeight,
                 description = "Peso",
             )
-            LiveNumberField(
+            if (partResult != null) {
+                PartsGradeCell(partResult, Modifier.width(84.dp))
+            } else LiveNumberField(
                 fieldKey = "g${event.id}",
                 initial = event.grade?.let { ValueFormats.number(it) } ?: "",
                 suffix = null,
@@ -693,6 +716,73 @@ private fun EvaluationRow(
                 description = "Nota",
             )
         }
+    }
+}
+
+@Composable
+private fun PartsGradeCell(result: PartsResult, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            result.partial?.let { GradeMath.format1(it) } ?: "—",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        if (result.pending.isNotEmpty()) {
+            Text(
+                "${GradeMath.format1(result.fraction * 100)} %",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PartSimRow(
+    mode: PartsMode,
+    part: GradePart,
+    text: String,
+    error: Boolean,
+    onChange: (String) -> Unit,
+) {
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val description = stringResource(R.string.parts_sim_desc)
+    val label = if (mode == PartsMode.POINTS) {
+        "${part.name} (/${GradeMath.format1(part.weight)})"
+    } else {
+        "${part.name} (${GradeMath.format1(part.weight)} %)"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = onChange,
+            isError = error,
+            singleLine = true,
+            prefix = { Text("≈", color = tertiary) },
+            placeholder = { Text("¿?") },
+            textStyle = MaterialTheme.typography.bodyMedium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = tertiary,
+                unfocusedBorderColor = tertiary.copy(alpha = 0.6f),
+                cursorColor = tertiary,
+                focusedTextColor = tertiary,
+                unfocusedTextColor = tertiary,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            modifier = Modifier.width(96.dp).semantics { contentDescription = description },
+        )
     }
 }
 

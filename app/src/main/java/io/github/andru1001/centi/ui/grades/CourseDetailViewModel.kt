@@ -15,7 +15,10 @@ import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMessages
 import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.PartsMath
+import io.github.andru1001.centi.academic.PartsResult
 import io.github.andru1001.centi.academic.SimEval
+import io.github.andru1001.centi.academic.SimPart
 import android.net.Uri
 import io.github.andru1001.centi.data.Attachment
 import io.github.andru1001.centi.data.AttachmentKind
@@ -28,6 +31,8 @@ import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.GradePart
+import io.github.andru1001.centi.data.PartsMode
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.files.AttachmentStore
@@ -66,6 +71,9 @@ data class CourseDetailUi(
 
     val siblings: List<Pair<Course, Int>> = emptyList(),
 
+    val parts: Map<Long, List<GradePart>> = emptyMap(),
+    val partResults: Map<Long, PartsResult> = emptyMap(),
+
     val simulation: SimulationUi? = null,
 )
 
@@ -77,6 +85,8 @@ data class SimulationUi(
     val missing: Int,
     val texts: Map<Long, String>,
     val errors: Set<Long>,
+    val partTexts: Map<Long, String> = emptyMap(),
+    val partErrors: Set<Long> = emptySet(),
 )
 
 private data class Snapshot(
@@ -85,6 +95,7 @@ private data class Snapshot(
     val events: List<Event>,
     val attachments: List<Attachment>,
     val sessions: List<ClassSession>,
+    val parts: Map<Long, List<GradePart>>,
 )
 
 private data class Live(
@@ -99,7 +110,11 @@ private data class Live(
     }
 }
 
-private data class Sim(val on: Boolean = false, val texts: Map<Long, String> = emptyMap())
+private data class Sim(
+    val on: Boolean = false,
+    val texts: Map<Long, String> = emptyMap(),
+    val partTexts: Map<Long, String> = emptyMap(),
+)
 
 class CourseDetailViewModel(
     private val courseId: Long,
@@ -115,11 +130,11 @@ class CourseDetailViewModel(
     private val snapshot = combine(
         courseRepository.observeAllCourses(),
         courseRepository.observeCycles(),
-        eventRepository.observeAll(),
+        eventRepository.observeAllWithParts(),
         courseRepository.observeCourseAttachments(courseId),
         courseRepository.observeSessions(courseId),
-    ) { courses, cycles, events, attachments, sessions ->
-        Snapshot(courses, cycles, events, attachments, sessions)
+    ) { courses, cycles, withParts, attachments, sessions ->
+        Snapshot(courses, cycles, withParts.first, attachments, sessions, withParts.second)
     }
 
     val ui: StateFlow<CourseDetailUi> = combine(snapshot, live, sim) { s, l, m ->
@@ -129,7 +144,7 @@ class CourseDetailViewModel(
     private fun buildUi(s: Snapshot, events: List<Event>, m: Sim): CourseDetailUi {
         val course = s.courses.firstOrNull { it.id == courseId } ?: return CourseDetailUi(loaded = true)
         val evals = evaluationsOf(course.id, events).sortedWith(compareBy({ it.dueDateEpochDay }, { it.id }))
-        val g = gradesOf(evals)
+        val g = gradesOf(evals, s.parts)
         val cycle = s.cycles.firstOrNull { it.id == course.cycleId }
         val slots = s.sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) }
         val recompute = if (cycle == null) emptyList() else EstimatedDates.recompute(
@@ -140,7 +155,7 @@ class CourseDetailViewModel(
         )
         val pendingCards = events.count { it.courseId == course.id && !it.isDone }
         val others = s.courses.filter { it.cycleId == course.cycleId && it.id != course.id }
-        val otherFinals = others.mapNotNull { c -> gradesOf(evaluationsOf(c.id, events)).rounded?.let { it to c.credits } }
+        val otherFinals = others.mapNotNull { c -> gradesOf(evaluationsOf(c.id, events), s.parts).rounded?.let { it to c.credits } }
         val state = CourseDetailUi(
             loaded = true,
             course = course,
@@ -156,20 +171,34 @@ class CourseDetailViewModel(
             recompute = recompute,
             otherFinals = otherFinals,
             siblings = others.map { c -> c to events.count { it.courseId == c.id } },
+            parts = s.parts,
+            partResults = evals.filter { it.partsMode != PartsMode.NONE }.associate { e ->
+                e.id to PartsMath.result(e.partsMode, partInputs(s.parts[e.id].orEmpty()))
+            },
         )
         if (!m.on) return state
         val parsed = m.texts.mapValues { GradeInput.parse(it.value) }
         val errors = m.texts.filter { it.value.isNotBlank() && parsed[it.key] == null }.keys
-        val simGrades = GradeSimulation.course(
-            evals.map { SimEval(it.id, it.value ?: 0.0, it.grade, parsed[it.id]) },
-        )
+        val partParsed = evals.filter { it.partsMode != PartsMode.NONE }.flatMap { e ->
+            s.parts[e.id].orEmpty().map { p -> p.id to PartsMath.parseScore(e.partsMode, p.weight, m.partTexts[p.id].orEmpty()) }
+        }.toMap()
+        val partErrors = m.partTexts.filter { it.value.isNotBlank() && partParsed[it.key] == null }.keys
+        val simEvals = evals.map { e ->
+            SimEval(
+                e.id, e.value ?: 0.0, e.grade, parsed[e.id], e.partsMode,
+                s.parts[e.id].orEmpty().map { p -> SimPart(p.id, p.name, p.weight, p.score, partParsed[p.id]) },
+            )
+        }
+        val simGrades = GradeSimulation.course(simEvals)
         return state.copy(
             simulation = SimulationUi(
                 grades = simGrades,
                 average = GradeSimulation.cycleAverage(otherFinals, simGrades.rounded, course.credits),
-                missing = evals.count { it.grade == null && parsed[it.id] == null },
+                missing = GradeSimulation.missing(simEvals),
                 texts = m.texts,
                 errors = errors,
+                partTexts = m.partTexts,
+                partErrors = partErrors,
             ),
         )
     }
@@ -237,8 +266,12 @@ class CourseDetailViewModel(
         sim.update { it.copy(texts = it.texts + (id to text)) }
     }
 
+    fun setSimPart(partId: Long, text: String) {
+        sim.update { it.copy(partTexts = it.partTexts + (partId to text)) }
+    }
+
     fun clearSim() {
-        sim.update { it.copy(texts = emptyMap()) }
+        sim.update { it.copy(texts = emptyMap(), partTexts = emptyMap()) }
     }
 
     fun attachSyllabus(uri: Uri, onError: (String) -> Unit) {

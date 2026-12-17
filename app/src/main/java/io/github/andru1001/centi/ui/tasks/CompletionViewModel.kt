@@ -10,9 +10,11 @@ import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.GradePart
 import io.github.andru1001.centi.data.EventRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +64,12 @@ class CompletionViewModel(
         appScope.launch { repository.undoDone(event) }
         if (_celebration.value?.eventId == event.id) _celebration.value = null
         if (gradePrompt.value?.id == event.id) gradePrompt.value = null
+    }
+
+    fun parts(eventId: Long): Flow<List<GradePart>> = repository.observeParts(eventId)
+
+    fun setPartScores(eventId: Long, scores: Map<Long, Double?>) {
+        appScope.launch { repository.setPartScores(eventId, scores) }
     }
 
     fun setGrade(id: Long, grade: Double?) {

@@ -10,6 +10,19 @@ data class SubtaskDraft(
     val points: Double?,
 )
 
+data class PartValue(
+    val name: String,
+    val weight: Double,
+    val score: Double?,
+)
+
+data class PartDraft(
+    val key: Long,
+    val name: String,
+    val amountText: String,
+    val scoreText: String,
+)
+
 data class AttachmentDraft(
     val key: Long,
     val id: Long?,

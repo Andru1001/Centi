@@ -64,6 +64,7 @@ import io.github.andru1001.centi.ui.importer.ImportSyllabusScreen
 import io.github.andru1001.centi.ui.schedule.ImportScheduleScreen
 import io.github.andru1001.centi.ui.grades.GradesScreen
 import io.github.andru1001.centi.ui.components.GradeDialog
+import io.github.andru1001.centi.ui.components.PartsGradeDialog
 import io.github.andru1001.centi.ui.settings.SettingsScreen
 import io.github.andru1001.centi.ui.tasks.CompletionViewModel
 
@@ -295,14 +296,30 @@ fun CentiNavHost(
     }
 
     gradePrompt?.let { event ->
-        GradeDialog(
-            event = event,
-            onSave = { grade ->
-                completionVm.setGrade(event.id, grade)
-                completionVm.gradePrompt.value = null
-            },
-            onLater = { completionVm.gradePrompt.value = null },
-        )
+        val parts by remember(event.id) { completionVm.parts(event.id) }.collectAsStateWithLifecycle(initialValue = null)
+        val loadedParts = parts
+        if (loadedParts != null) {
+            if (loadedParts.isEmpty()) {
+                GradeDialog(
+                    event = event,
+                    onSave = { grade ->
+                        completionVm.setGrade(event.id, grade)
+                        completionVm.gradePrompt.value = null
+                    },
+                    onLater = { completionVm.gradePrompt.value = null },
+                )
+            } else {
+                PartsGradeDialog(
+                    event = event,
+                    parts = loadedParts,
+                    onSave = { scores ->
+                        completionVm.setPartScores(event.id, scores)
+                        completionVm.gradePrompt.value = null
+                    },
+                    onLater = { completionVm.gradePrompt.value = null },
+                )
+            }
+        }
     }
 
     LaunchedEffect(pendingEventId) {

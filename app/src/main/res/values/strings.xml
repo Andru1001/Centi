@@ -82,10 +82,9 @@
     <string name="field_time">Hora</string>
     <string name="field_value">Valor</string>
     <string name="value_none">Ninguno</string>
-    <string name="value_percent">% de la nota</string>
-    <string name="value_points">Puntos</string>
+    <string name="value_percent">Con peso</string>
     <string name="field_value_number">Peso</string>
-    <string name="field_value_of">De (p. ej. nota de EVC)</string>
+    <string name="field_value_of">De</string>
     <string name="field_notes">Descripción</string>
     <string name="action_save">Guardar</string>
     <string name="action_delete">Borrar</string>
@@ -150,9 +149,6 @@
     <string name="steps_rename_title">Renombrar paso</string>
     <string name="steps_all_done">¡Todos los pasos listos! ¿La marcamos como hecha?</string>
     <string name="steps_save_and_complete">Guardar y marcar como hecha</string>
-    <string name="steps_suggest_all">Añadir todos (%1$d)</string>
-    <string name="steps_suggest_chip">+ %1$s</string>
-    <string name="steps_suggest_chip_points">+ %1$s · %2$s p.</string>
     <string name="steps_points">%1$s p.</string>
     <string name="files_title">Archivos</string>
     <string name="files_attach">Adjuntar PDF o imagen</string>
@@ -233,4 +229,23 @@
     <string name="import_target_suggested">%1$s (sugerido)</string>
     <string name="import_target_new_hint">Nuevo curso · color asignado automáticamente</string>
     <string name="import_target_existing_hint">Toma el nombre, código y créditos del sílabo y conserva su horario.</string>
+    <string name="value_of_total">de la nota total</string>
+    <string name="value_of_total_field">la nota total</string>
+    <string name="value_of_other">Otro… (escribir)</string>
+    <string name="value_of_other_field">otro</string>
+    <string name="value_of_custom">Escribe de qué (p. ej. de la nota de EVC)</string>
+    <string name="value_weight_required">Escribe el peso del trabajo</string>
+    <string name="parts_switch">Dividir en partes</string>
+    <string name="parts_mode_percent">Por porcentaje</string>
+    <string name="parts_mode_points">Por puntos (sobre 20)</string>
+    <string name="parts_add">Añadir parte</string>
+    <string name="parts_name_hint">Parte %1$d</string>
+    <string name="parts_score_hint">nota</string>
+    <string name="parts_points_hint">pts</string>
+    <string name="parts_hint">La nota del trabajo se calcula sola con sus partes.</string>
+    <string name="parts_use">Usar como partes: %1$s</string>
+    <string name="parts_more">Más opciones de la parte</string>
+    <string name="parts_error">Revisa las partes marcadas en rojo</string>
+    <string name="parts_dialog_title">¿Qué nota sacaste en cada parte?</string>
+    <string name="parts_sim_desc">Nota simulada de la parte</string>
 </resources>

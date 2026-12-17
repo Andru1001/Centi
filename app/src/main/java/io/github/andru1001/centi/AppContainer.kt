@@ -41,7 +41,7 @@ class AppContainer(context: Context) {
     )
     val attachmentStore = AttachmentStore(appContext)
     val repository = EventRepository(
-        database, eventDao, database.subtaskDao(), database.attachmentDao(), attachmentStore, reminderScheduler,
+        database, eventDao, database.subtaskDao(), database.attachmentDao(), database.gradePartDao(), attachmentStore, reminderScheduler,
     )
     val courseRepository = CourseRepository(
         database, database.courseDao(), database.cycleDao(), eventDao,

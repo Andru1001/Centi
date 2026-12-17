@@ -11,11 +11,14 @@ import io.github.andru1001.centi.academic.CourseLine
 import io.github.andru1001.centi.academic.Eval
 import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.academic.GradeMessages
+import io.github.andru1001.centi.academic.PartInput
+import io.github.andru1001.centi.academic.PartsMath
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.GradePart
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.ValueKind
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,8 +34,13 @@ fun evaluationsOf(courseId: Long, events: List<Event>): List<Event> =
         it.courseId == courseId && it.type.isAcademic && it.valueKind == ValueKind.PERCENT && it.value != null
     }
 
-fun gradesOf(evaluations: List<Event>): CourseGrades =
-    GradeMath.course(evaluations.map { Eval(it.value ?: 0.0, it.grade) })
+fun partInputs(list: List<GradePart>): List<PartInput> = list.map { PartInput(it.name, it.weight, it.score) }
+
+fun evalsOf(e: Event, parts: Map<Long, List<GradePart>>): List<Eval> =
+    PartsMath.evals(e.value ?: 0.0, e.partsMode, partInputs(parts[e.id].orEmpty()), e.grade)
+
+fun gradesOf(evaluations: List<Event>, parts: Map<Long, List<GradePart>>): CourseGrades =
+    GradeMath.course(evaluations.flatMap { evalsOf(it, parts) })
 
 data class CourseCardUi(
     val course: Course,
@@ -57,10 +65,10 @@ data class GradesUi(
     val usedColors: Set<Int> get() = cards.map { it.course.colorIndex }.toSet()
 }
 
-fun buildCards(courses: List<Course>, events: List<Event>): List<CourseCardUi> =
+fun buildCards(courses: List<Course>, events: List<Event>, parts: Map<Long, List<GradePart>>): List<CourseCardUi> =
     courses.map { course ->
         val evals = evaluationsOf(course.id, events)
-        val g = gradesOf(evals)
+        val g = gradesOf(evals, parts)
         val pending = events.count { it.courseId == course.id && !it.isDone }
         CourseCardUi(
             course = course,
@@ -82,8 +90,9 @@ class GradesViewModel(
         if (cycle == null) {
             flowOf(GradesUi(loaded = true))
         } else {
-            combine(courseRepository.observeCourses(cycle.id), eventRepository.observeAll()) { courses, events ->
-                val cards = buildCards(courses, events)
+            combine(courseRepository.observeCourses(cycle.id), eventRepository.observeAllWithParts()) { courses, withParts ->
+                val events = withParts.first
+                val cards = buildCards(courses, events, withParts.second)
                 val courseIds = courses.map { it.id }.toSet()
                 val academic = events.filter { it.type.isAcademic && it.courseId in courseIds }
                 val finals = cards.mapNotNull { c -> c.grades.rounded?.let { it to c.course.credits } }
