@@ -23,6 +23,12 @@ class GradeMessagesTest {
     }
 
     @Test
+    fun fractionalEvaluated() {
+        val line = GradeMessages.courseLine(g(8.333333 to 12.0, 91.666667 to null), 1)
+        assertEquals("8,3% evaluado · necesitas 10,4 en lo que falta para aprobar", line.text)
+    }
+
+    @Test
     fun alreadyPassed() {
         val line = GradeMessages.courseLine(g(70.0 to 20.0, 30.0 to null), 1)
         assertEquals("70% evaluado · ¡Ya aprobaste, jefe!", line.text)
