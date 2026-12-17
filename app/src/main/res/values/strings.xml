@@ -84,9 +84,9 @@
     <string name="value_none">Ninguno</string>
     <string name="value_percent">% de la nota</string>
     <string name="value_points">Puntos</string>
-    <string name="field_value_number">Cantidad</string>
+    <string name="field_value_number">Peso</string>
     <string name="field_value_of">De (p. ej. nota de EVC)</string>
-    <string name="field_notes">Notas</string>
+    <string name="field_notes">Descripción</string>
     <string name="action_save">Guardar</string>
     <string name="action_delete">Borrar</string>
     <string name="action_cancel">Cancelar</string>
@@ -216,4 +216,21 @@
         <item quantity="one">Horario guardado · %d fecha actualizada</item>
         <item quantity="other">Horario guardado · %d fechas actualizadas</item>
     </plurals>
+    <string name="course_more">Más opciones</string>
+    <string name="course_merge">Unir con otro curso</string>
+    <string name="course_merge_pick">¿Con qué curso lo unes?</string>
+    <string name="course_merge_confirm_title">¿Unir cursos?</string>
+    <string name="course_merge_confirm_text">Las tareas, clases y archivos de «%1$s» pasan a este curso y «%1$s» se borra. Se queda el nombre más completo.</string>
+    <string name="course_merge_action">Unir</string>
+    <string name="course_merge_done">Cursos unidos</string>
+    <string name="course_delete">Borrar curso</string>
+    <plurals name="course_n_tasks">
+        <item quantity="one">%d tarea</item>
+        <item quantity="other">%d tareas</item>
+    </plurals>
+    <string name="import_target">Guardar en</string>
+    <string name="import_target_new">Nuevo curso</string>
+    <string name="import_target_suggested">%1$s (sugerido)</string>
+    <string name="import_target_new_hint">Nuevo curso · color asignado automáticamente</string>
+    <string name="import_target_existing_hint">Toma el nombre, código y créditos del sílabo y conserva su horario.</string>
 </resources>

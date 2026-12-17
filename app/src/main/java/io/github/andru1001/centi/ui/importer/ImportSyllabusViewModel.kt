@@ -13,12 +13,15 @@ import io.github.andru1001.centi.CentiApp
 import io.github.andru1001.centi.academic.EstimatedDates
 import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.data.Course
+import io.github.andru1001.centi.data.CourseMerge
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.data.ref
+import io.github.andru1001.centi.schedule.CourseLookup
 import io.github.andru1001.centi.syllabus.Modality
 import io.github.andru1001.centi.syllabus.OcrTokenExtractor
 import io.github.andru1001.centi.syllabus.ParsedSyllabus
@@ -62,6 +65,8 @@ data class ImportUi(
     val credits: Int = 3,
     val colorIndex: Int = 0,
     val existingCourseId: Long? = null,
+    val courses: List<Course> = emptyList(),
+    val suggestedCourseId: Long? = null,
     val cycleId: Long = 0,
     val cycles: List<Cycle> = emptyList(),
     val rows: List<ImportRow> = emptyList(),
@@ -74,6 +79,11 @@ data class ImportUi(
     val weightSum: Double get() = rows.sumOf { it.weight }
     val createCount: Int get() = rows.count { it.include && it.date != null }
     val canCreate: Boolean get() = createCount > 0 && courseName.isNotBlank()
+}
+
+private sealed interface TargetChoice {
+    data object Auto : TargetChoice
+    data class Pick(val id: Long?) : TargetChoice
 }
 
 class ImportSyllabusViewModel(
@@ -143,12 +153,22 @@ class ImportSyllabusViewModel(
         _ui.update { it.copy(status = ImportStatus.ERROR, errorMessage = message) }
     }
 
-    private suspend fun build(p: ParsedSyllabus, cycles: List<Cycle>, cycle: Cycle, usedOcr: Boolean) {
+    private suspend fun build(
+        p: ParsedSyllabus,
+        cycles: List<Cycle>,
+        cycle: Cycle,
+        usedOcr: Boolean,
+        choice: TargetChoice = TargetChoice.Auto,
+    ) {
         val name = p.courseName.orEmpty()
         val code = p.code.orEmpty()
         val used = container.courseRepository.getCourses(cycle.id)
-        val existing = if (name.isBlank() && code.isBlank()) null
-        else container.courseRepository.findMatch(cycle.id, name, code)
+        val suggested = CourseLookup.forSyllabus(name, code, used.map { it.ref() })
+        val targetId = when (choice) {
+            TargetChoice.Auto -> suggested
+            is TargetChoice.Pick -> choice.id
+        }
+        val existing = used.firstOrNull { it.id == targetId }
         val existingEvents = existing?.let { container.repository.getByCourse(it.id) }.orEmpty()
         val sessions = existing?.let { container.courseRepository.getSessions(it.id) }.orEmpty()
             .map { SessionSlot(it.dayOfWeek, it.startMinute) }
@@ -178,11 +198,14 @@ class ImportSyllabusViewModel(
             status = ImportStatus.REVIEW,
             usedOcr = usedOcr,
             code = code,
-            courseName = existing?.name ?: name,
-            shortName = existing?.shortName ?: CourseNames.shortName(name),
-            credits = existing?.credits ?: p.credits ?: 3,
+            courseName = name.ifBlank { existing?.name.orEmpty() },
+            shortName = existing?.let { CourseMerge.shortNameAfterRename(it.name, it.shortName, name.ifBlank { it.name }) }
+                ?: CourseNames.shortName(name),
+            credits = p.credits ?: existing?.credits ?: 3,
             colorIndex = existing?.colorIndex ?: CourseNames.nextColor(used.map { it.colorIndex }.toSet()),
             existingCourseId = existing?.id,
+            courses = used,
+            suggestedCourseId = suggested,
             cycleId = cycle.id,
             cycles = cycles,
             rows = rows,
@@ -196,6 +219,13 @@ class ImportSyllabusViewModel(
         val state = _ui.value
         val cycle = state.cycles.firstOrNull { it.id == id } ?: return
         viewModelScope.launch { build(p, state.cycles, cycle, state.usedOcr) }
+    }
+
+    fun selectTarget(id: Long?) {
+        val p = parsed ?: return
+        val state = _ui.value
+        val cycle = state.cycle ?: return
+        viewModelScope.launch { build(p, state.cycles, cycle, state.usedOcr, TargetChoice.Pick(id)) }
     }
 
     fun setCourseName(value: String) = _ui.update {
@@ -252,10 +282,11 @@ class ImportSyllabusViewModel(
                     if (old != null) {
                         container.courseRepository.saveCourse(
                             old.copy(
+                                name = st.courseName.trim().ifBlank { old.name },
                                 shortName = st.shortName.ifBlank { old.shortName },
+                                code = st.code.ifBlank { old.code },
                                 credits = st.credits,
                                 colorIndex = st.colorIndex,
-                                code = old.code.ifBlank { st.code },
                             ),
                         )
                     }

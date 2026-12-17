@@ -81,11 +81,4 @@ class CourseRepository(
         attachmentDao.deleteById(a.id)
         store.delete(listOf(a.fileName))
     }
-
-    suspend fun findMatch(cycleId: Long, name: String, code: String): Course? {
-        val key = CourseNames.key(name)
-        return courseDao.getByCycle(cycleId).firstOrNull {
-            (code.isNotBlank() && it.code == code) || CourseNames.key(it.name) == key
-        }
-    }
 }

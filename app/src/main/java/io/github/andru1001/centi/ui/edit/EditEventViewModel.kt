@@ -22,6 +22,8 @@ import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.CourseRepository
+import io.github.andru1001.centi.data.ref
+import io.github.andru1001.centi.schedule.CourseLookup
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
@@ -199,8 +201,10 @@ class EditEventViewModel(
     }
 
     fun suggestCourse(name: String) {
-        val match = courses.value.firstOrNull { CourseNames.key(it.name) == CourseNames.key(name) }
-        if (match != null) setCourse(match.id)
+        val cycleId = currentCycle.value?.id
+        val pool = courses.value.filter { cycleId == null || it.cycleId == cycleId }
+        val match = CourseLookup.forSyllabus(name, "", pool.map { it.ref() })
+        if (match != null) setCourse(match)
         else _state.update { it.copy(courseId = null, newCourseName = CourseNames.prettify(name)) }
     }
 
