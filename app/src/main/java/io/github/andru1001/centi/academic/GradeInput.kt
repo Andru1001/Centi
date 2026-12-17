@@ -12,4 +12,10 @@ object GradeInput {
         if (v.isNaN() || v.isInfinite() || v < 0.0 || v > 20.0) return null
         return BigDecimal.valueOf(v).setScale(2, RoundingMode.HALF_UP).toDouble()
     }
+
+    fun parseWeight(text: String): Double? {
+        val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
+        if (v.isNaN() || v.isInfinite() || v <= 0.0 || v > 100.0) return null
+        return v
+    }
 }

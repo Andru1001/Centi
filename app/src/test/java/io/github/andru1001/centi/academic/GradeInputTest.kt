@@ -13,4 +13,11 @@ class GradeInputTest {
     @Test fun text() = assertNull(GradeInput.parse("abc"))
     @Test fun empty() = assertNull(GradeInput.parse("  "))
     @Test fun rounds() = assertEquals(13.46, GradeInput.parse("13.456")!!, 0.0)
+    @Test fun weightOk() {
+        assertEquals(25.0, GradeInput.parseWeight("25")!!, 0.0)
+        assertEquals(12.5, GradeInput.parseWeight("12,5")!!, 0.0)
+    }
+    @Test fun weightInvalid() {
+        for (t in listOf("0", "101", "", "abc")) assertNull(GradeInput.parseWeight(t))
+    }
 }
