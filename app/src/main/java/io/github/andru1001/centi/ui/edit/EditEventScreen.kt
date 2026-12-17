@@ -407,7 +407,6 @@ fun EditEventScreen(
                                     when (kind) {
                                         ValueKind.NONE -> R.string.value_none
                                         ValueKind.PERCENT -> R.string.value_percent
-                                        ValueKind.POINTS -> R.string.value_points
                                     },
                                 ),
                                 maxLines = 1,
@@ -470,7 +469,7 @@ fun EditEventScreen(
 
             StepsSection(
                 steps = state.steps,
-                suggestions = suggestions.subtasks,
+                suggestions = suggestions.parts,
                 canComplete = state.status == EventStatus.PENDING,
                 onAdd = { viewModel.addStep(it) },
                 onToggle = viewModel::toggleStep,

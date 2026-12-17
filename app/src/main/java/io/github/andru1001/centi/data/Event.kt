@@ -38,6 +38,8 @@ data class Event(
     val syllabusNumber: Int? = null,
 
     @ColumnInfo(defaultValue = "'AUTO'") val dateRule: DateRule = DateRule.AUTO,
+
+    @ColumnInfo(defaultValue = "'NONE'") val partsMode: PartsMode = PartsMode.NONE,
 ) {
     val dueDate: LocalDate get() = LocalDate.ofEpochDay(dueDateEpochDay)
     val isDone: Boolean get() = status == EventStatus.DONE

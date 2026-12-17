@@ -29,6 +29,7 @@ import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.files.AttachmentStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -52,7 +53,6 @@ data class CourseDetailUi(
     val line: CourseLine? = null,
     val warning: String? = null,
     val evaluations: List<Event> = emptyList(),
-    val points: List<Event> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val usedColors: Set<Int> = emptySet(),
 
@@ -149,9 +149,6 @@ class CourseDetailViewModel(
             line = GradeMessages.courseLine(g, pendingCards),
             warning = GradeMessages.weightWarning(g.totalWeight),
             evaluations = evals,
-            points = events.filter {
-                it.courseId == course.id && it.type.isAcademic && it.valueKind == ValueKind.POINTS
-            }.sortedBy { it.dueDateEpochDay },
             today = LocalDate.now(),
             usedColors = others.map { it.colorIndex }.toSet(),
             syllabus = s.attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
@@ -329,7 +326,7 @@ class CourseDetailViewModel(
                     notes = "",
                     valueKind = ValueKind.PERCENT,
                     value = weight,
-                    valueOf = "de la nota",
+                    valueOf = ValueOf.TOTAL,
                     createdAt = now,
                     courseId = course.id,
                     status = if (done) EventStatus.DONE else EventStatus.PENDING,

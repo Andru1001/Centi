@@ -285,28 +285,6 @@ fun CourseDetailScreen(
                     Text("Añadir evaluación", modifier = Modifier.padding(start = 8.dp))
                 }
             }
-            if (ui.points.isNotEmpty()) {
-                item {
-                    Text(
-                        "Puntos (no cuentan para el promedio)",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-                items(ui.points, key = { "p${it.id}" }) { e ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { viewModel.flushPending { onEditEvent(e.id) } }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TypeChip(e.type)
-                        Text(e.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(ValueFormats.short(e.valueKind, e.value), fontWeight = FontWeight.Bold)
-                        e.grade?.let { Text("· ${ValueFormats.number(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                }
-            }
         }
     }
 

@@ -43,21 +43,21 @@ import io.github.andru1001.centi.R
 import io.github.andru1001.centi.centi.AnimatedCenti
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.SubtaskDraft
-import io.github.andru1001.centi.ocr.SubtaskSuggestion
+import io.github.andru1001.centi.ocr.PartSuggestion
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.util.ValueFormats
 
 @Composable
 fun StepsSection(
     steps: List<SubtaskDraft>,
-    suggestions: List<SubtaskSuggestion>,
+    suggestions: List<PartSuggestion>,
     canComplete: Boolean,
     onAdd: (String) -> Unit,
     onToggle: (Long) -> Unit,
     onRename: (Long, String) -> Unit,
     onMove: (Long, Int) -> Unit,
     onRemove: (Long) -> Unit,
-    onAddSuggested: (List<SubtaskSuggestion>) -> Unit,
+    onAddSuggested: (List<PartSuggestion>) -> Unit,
     onSaveAndComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -220,7 +220,7 @@ private val previewSteps = listOf(
 private fun StepsSectionPreviewLight() {
     CentiTheme(darkTheme = false) {
         StepsSection(
-            steps = previewSteps, suggestions = listOf(SubtaskSuggestion("Informe", 5.0, null)), canComplete = true,
+            steps = previewSteps, suggestions = listOf(PartSuggestion("Informe", 5.0, null)), canComplete = true,
             onAdd = {}, onToggle = {}, onRename = { _, _ -> }, onMove = { _, _ -> }, onRemove = {},
             onAddSuggested = {}, onSaveAndComplete = {}, modifier = Modifier.padding(16.dp),
         )

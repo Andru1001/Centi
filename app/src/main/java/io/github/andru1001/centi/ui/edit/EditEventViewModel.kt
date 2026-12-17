@@ -35,7 +35,7 @@ import io.github.andru1001.centi.data.SubtaskDraft
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.files.StoredFile
-import io.github.andru1001.centi.ocr.SubtaskSuggestion
+import io.github.andru1001.centi.ocr.PartSuggestion
 import io.github.andru1001.centi.util.ValueFormats
 import io.github.andru1001.centi.ocr.ImageLoader
 import io.github.andru1001.centi.ocr.OcrLine
@@ -283,7 +283,7 @@ class EditEventViewModel(
 
     fun removeStep(key: Long) = _state.update { st -> st.copy(steps = st.steps.filter { it.key != key }) }
 
-    fun addSuggestedSteps(list: List<SubtaskSuggestion>) {
+    fun addSuggestedSteps(list: List<PartSuggestion>) {
         _state.update { st ->
             val have = st.steps.map { CourseNames.key(it.title) }.toMutableSet()
             val added = list.filter { have.add(CourseNames.key(it.title)) }

@@ -20,6 +20,7 @@ import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.data.ref
 import io.github.andru1001.centi.schedule.CourseLookup
 import io.github.andru1001.centi.syllabus.Modality
@@ -315,7 +316,7 @@ class ImportSyllabusViewModel(
                             notes = "",
                             valueKind = ValueKind.PERCENT,
                             value = r.weight,
-                            valueOf = "de la nota",
+                            valueOf = ValueOf.TOTAL,
                             createdAt = now,
                             courseId = courseId,
                             dateEstimated = r.estimated,
