@@ -30,6 +30,21 @@ class CentiPose {
 }
 
 object CentiMotion {
+    const val PAD_LEFT = 32f
+    const val PAD_TOP = 64f
+    const val PAD_RIGHT = 16f
+    const val PAD_BOTTOM = 16f
+    const val MARK_DX = -70f
+    const val MARK_DY = -175f
+    const val MARK_RING = 18f
+    const val MARK_ARC = 16f
+    const val MARK_STROKE = 9f
+    const val STAR1_DX = -90f
+    const val STAR1_DY = -120f
+    const val STAR1_R = 22f
+    const val STAR2_DX = 40f
+    const val STAR2_DY = -150f
+    const val STAR2_R = 16f
     const val LOOP_MS = 2400L
     const val BLEND_MS = 180L
     const val BLINK_MS = 140L

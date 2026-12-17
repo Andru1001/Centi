@@ -33,4 +33,7 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachments WHERE courseId = :courseId")
     suspend fun deleteByCourse(courseId: Long)
+
+    @Query("UPDATE attachments SET courseId = :to WHERE courseId = :from")
+    suspend fun moveCourse(from: Long, to: Long)
 }

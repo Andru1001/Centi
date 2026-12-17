@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -204,6 +207,17 @@ fun AnimatedCenti(
         modifier
             .size(width, height)
             .clearAndSetSemantics { }
+            .layout { measurable, constraints ->
+                val w = constraints.maxWidth
+                val h = constraints.maxHeight
+                val k = w / CentiRig.WIDTH
+                val padL = (CentiMotion.PAD_LEFT * k).roundToInt()
+                val padT = (CentiMotion.PAD_TOP * k).roundToInt()
+                val padR = (CentiMotion.PAD_RIGHT * k).roundToInt()
+                val padB = (CentiMotion.PAD_BOTTOM * k).roundToInt()
+                val placeable = measurable.measure(Constraints.fixed(w + padL + padR, h + padT + padB))
+                layout(w, h) { placeable.place(-padL, -padT) }
+            }
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
                 val tint = ColorFilter.tint(color, BlendMode.SrcIn)
@@ -211,8 +225,11 @@ fun AnimatedCenti(
                 val pose = CentiPose()
                 onDrawBehind {
                     controller.computePose(controller.frameNanos.longValue, baseMode, reduceMotion, pose)
-                    val s = size.width / CentiRig.WIDTH
-                    withTransform({ scale(s, s, Offset.Zero) }) {
+                    val s = size.width / (CentiRig.WIDTH + CentiMotion.PAD_LEFT + CentiMotion.PAD_RIGHT)
+                    withTransform({
+                        translate(CentiMotion.PAD_LEFT * s, CentiMotion.PAD_TOP * s)
+                        scale(s, s, Offset.Zero)
+                    }) {
                         drawCenti(sprites, tint, color, pose, scratch)
                     }
                 }
@@ -289,20 +306,20 @@ fun DrawScope.drawCenti(
                 cap = StrokeCap.Butt,
                 blendMode = BlendMode.Clear,
             )
-            val mx = ex - 70f
-            val my = ey - 175f
+            val mx = ex + CentiMotion.MARK_DX
+            val my = ey + CentiMotion.MARK_DY
             for (k in 0..3) {
                 val a = ((45 + 90 * k) * PI / 180.0)
-                val cx = mx + 18f * cos(a).toFloat()
-                val cy = my + 18f * sin(a).toFloat()
+                val cx = mx + CentiMotion.MARK_RING * cos(a).toFloat()
+                val cy = my + CentiMotion.MARK_RING * sin(a).toFloat()
                 drawArc(
                     color,
                     startAngle = 90f * k - 45f,
                     sweepAngle = 120f,
                     useCenter = false,
-                    topLeft = Offset(cx - 16f, cy - 16f),
-                    size = Size(32f, 32f),
-                    style = Stroke(9f),
+                    topLeft = Offset(cx - CentiMotion.MARK_ARC, cy - CentiMotion.MARK_ARC),
+                    size = Size(2f * CentiMotion.MARK_ARC, 2f * CentiMotion.MARK_ARC),
+                    style = Stroke(CentiMotion.MARK_STROKE),
                 )
             }
         }
@@ -311,8 +328,14 @@ fun DrawScope.drawCenti(
 
     if (pose.stars > 0f) {
         CentiMotion.eyeCenter(pose, scratch.eye)
-        drawStar(scratch.path, color, scratch.eye[0] - 90f, scratch.eye[1] - 120f, 22f * pose.stars)
-        drawStar(scratch.path, color, scratch.eye[0] + 40f, scratch.eye[1] - 150f, 16f * pose.stars)
+        drawStar(
+            scratch.path, color, scratch.eye[0] + CentiMotion.STAR1_DX, scratch.eye[1] + CentiMotion.STAR1_DY,
+            CentiMotion.STAR1_R * pose.stars,
+        )
+        drawStar(
+            scratch.path, color, scratch.eye[0] + CentiMotion.STAR2_DX, scratch.eye[1] + CentiMotion.STAR2_DY,
+            CentiMotion.STAR2_R * pose.stars,
+        )
     }
 }
 
