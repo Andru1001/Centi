@@ -41,23 +41,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import io.github.andru1001.centi.R
 import io.github.andru1001.centi.centi.AnimatedCenti
-import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.SubtaskDraft
-import io.github.andru1001.centi.ocr.SubtaskSuggestion
 import io.github.andru1001.centi.ui.theme.CentiTheme
 import io.github.andru1001.centi.util.ValueFormats
 
 @Composable
 fun StepsSection(
     steps: List<SubtaskDraft>,
-    suggestions: List<SubtaskSuggestion>,
     canComplete: Boolean,
     onAdd: (String) -> Unit,
     onToggle: (Long) -> Unit,
     onRename: (Long, String) -> Unit,
     onMove: (Long, Int) -> Unit,
     onRemove: (Long) -> Unit,
-    onAddSuggested: (List<SubtaskSuggestion>) -> Unit,
     onSaveAndComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -152,18 +148,6 @@ fun StepsSection(
             }
         }
 
-        val pending = suggestions.filter { s -> steps.none { CourseNames.key(it.title) == CourseNames.key(s.title) } }
-        if (pending.isNotEmpty()) {
-            val chips = pending.map { s ->
-                ChipItem(
-                    s.points?.let { stringResource(R.string.steps_suggest_chip_points, s.title, ValueFormats.number(it)) }
-                        ?: stringResource(R.string.steps_suggest_chip, s.title),
-                    false,
-                ) { onAddSuggested(listOf(s)) }
-            } + ChipItem(stringResource(R.string.steps_suggest_all, pending.size), false) { onAddSuggested(pending) }
-            SuggestionChipsRow(chips)
-        }
-
         val submit = {
             onAdd(newStep)
             newStep = ""
@@ -220,9 +204,9 @@ private val previewSteps = listOf(
 private fun StepsSectionPreviewLight() {
     CentiTheme(darkTheme = false) {
         StepsSection(
-            steps = previewSteps, suggestions = listOf(SubtaskSuggestion("Informe", 5.0, null)), canComplete = true,
+            steps = previewSteps, canComplete = true,
             onAdd = {}, onToggle = {}, onRename = { _, _ -> }, onMove = { _, _ -> }, onRemove = {},
-            onAddSuggested = {}, onSaveAndComplete = {}, modifier = Modifier.padding(16.dp),
+            onSaveAndComplete = {}, modifier = Modifier.padding(16.dp),
         )
     }
 }
@@ -232,9 +216,9 @@ private fun StepsSectionPreviewLight() {
 private fun StepsSectionPreviewDark() {
     CentiTheme(darkTheme = true) {
         StepsSection(
-            steps = previewSteps.map { it.copy(done = true) }, suggestions = emptyList(), canComplete = true,
+            steps = previewSteps.map { it.copy(done = true) }, canComplete = true,
             onAdd = {}, onToggle = {}, onRename = { _, _ -> }, onMove = { _, _ -> }, onRemove = {},
-            onAddSuggested = {}, onSaveAndComplete = {}, modifier = Modifier.padding(16.dp),
+            onSaveAndComplete = {}, modifier = Modifier.padding(16.dp),
         )
     }
 }

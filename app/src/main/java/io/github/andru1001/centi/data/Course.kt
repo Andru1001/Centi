@@ -20,3 +20,5 @@ data class Course(
 
     @ColumnInfo(defaultValue = "''") val scheduleName: String = "",
 )
+
+fun Course.ref(): CourseRef = CourseRef(id, name, shortName, code, credits, scheduleName)

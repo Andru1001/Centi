@@ -29,7 +29,7 @@ class ReminderTimesTest {
     @Test fun exactly10_3_1() = assertEquals(listOf(3, 1), offsets(EventType.EE, ValueKind.PERCENT, 10.0))
     @Test fun just9_1() = assertEquals(listOf(1), offsets(EventType.EE, ValueKind.PERCENT, 9.99))
     @Test fun noValue_1() = assertEquals(listOf(1), offsets(EventType.EE, ValueKind.PERCENT, null))
-    @Test fun points_1() = assertEquals(listOf(1), offsets(EventType.EE, ValueKind.POINTS, 50.0))
+    @Test fun noneKindWithValue_1() = assertEquals(listOf(1), offsets(EventType.EE, ValueKind.NONE, 50.0))
     @Test fun event_1() = assertEquals(listOf(1), offsets(EventType.CHARLA, ValueKind.NONE, null))
     @Test fun unweightedExam_2_1() =
         assertEquals(listOf(2, 1), offsets(EventType.EE, ValueKind.PERCENT, 30.0, weighted = false))

@@ -17,12 +17,13 @@ import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
+import io.github.andru1001.centi.data.ref
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.ocr.ImageLoader
 import io.github.andru1001.centi.ocr.PdfLoader
 import io.github.andru1001.centi.ocr.TextRecognizerHelper
-import io.github.andru1001.centi.schedule.CourseMatcher
+import io.github.andru1001.centi.schedule.CourseLookup
 import io.github.andru1001.centi.schedule.ParsedBlock
 import io.github.andru1001.centi.schedule.ScheduleFormats
 import io.github.andru1001.centi.schedule.ScheduleParseResult
@@ -168,12 +169,10 @@ class ImportScheduleViewModel(
         courses = container.courseRepository.getCourses(current.id)
         existingSessions = courses.associate { it.id to container.courseRepository.getSessions(it.id) }
         estimatedEvents = courses.associate { it.id to container.repository.getEstimatedPending(it.id) }
-        val pairs = courses.map { it.id to it.name }
+        val refs = courses.map { it.ref() }
         val groups = groupBlocks(blocks).map { g ->
             val drafts = g.blocks.map { SessionDraft(it.dayOfWeek, it.start, it.end, ScheduleFormats.prettyRoom(it.room), it.timeEstimated) }
-            val alias = if (g.key.isEmpty()) null
-            else courses.firstOrNull { it.scheduleName.isNotEmpty() && CourseMatcher.key(it.scheduleName) == g.key }?.id
-            val matched = alias ?: if (g.key.isEmpty()) null else CourseMatcher.best(g.rawName, pairs)
+            val matched = if (g.key.isEmpty()) null else CourseLookup.forSchedule(g.rawName, refs)
             val target: Target = when {
                 g.key.isEmpty() -> Target.Skip
                 matched != null -> Target.Existing(matched)

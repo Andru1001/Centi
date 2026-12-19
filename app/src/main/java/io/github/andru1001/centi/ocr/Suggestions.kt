@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 data class ValueSuggestion(val kind: ValueKind, val value: Double, val of: String)
 
-data class SubtaskSuggestion(val title: String, val points: Double?, val parent: String?)
+data class PartSuggestion(val title: String, val points: Double?, val parent: String?)
 
 data class Suggestions(
     val titles: List<String>,
@@ -16,14 +16,14 @@ data class Suggestions(
     val minutesOfDay: List<Int>,
     val weeks: List<Int> = emptyList(),
     val values: List<ValueSuggestion> = emptyList(),
-    val subtasks: List<SubtaskSuggestion> = emptyList(),
+    val parts: List<PartSuggestion> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() = titles.isEmpty() && types.isEmpty() && subjects.isEmpty() && dates.isEmpty() && minutesOfDay.isEmpty() &&
-            weeks.isEmpty() && values.isEmpty() && subtasks.isEmpty()
+            weeks.isEmpty() && values.isEmpty() && parts.isEmpty()
 
     val count: Int
-        get() = titles.size + types.size + subjects.size + dates.size + minutesOfDay.size + weeks.size + values.size + subtasks.size
+        get() = titles.size + types.size + subjects.size + dates.size + minutesOfDay.size + weeks.size + values.size + parts.size
 
     companion object {
         val EMPTY = Suggestions(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())

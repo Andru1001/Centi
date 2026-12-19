@@ -70,7 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
+import io.github.andru1001.centi.academic.PartsMath
+import io.github.andru1001.centi.academic.PartsMessages
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.ocr.PartSuggestions
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.academic.EstimatedDates
 import io.github.andru1001.centi.data.DateRule
@@ -392,72 +396,131 @@ fun EditEventScreen(
             )
 
             if (state.type.isAcademic) {
-            Text(stringResource(R.string.field_value), style = MaterialTheme.typography.titleSmall)
-            val kinds = ValueKind.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                kinds.forEachIndexed { index, kind ->
-                    SegmentedButton(
-                        selected = state.valueKind == kind,
-                        onClick = { viewModel.setValueKind(kind) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
-                        icon = {},
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (kind) {
-                                        ValueKind.NONE -> R.string.value_none
-                                        ValueKind.PERCENT -> R.string.value_percent
-                                        ValueKind.POINTS -> R.string.value_points
-                                    },
+                Text(stringResource(R.string.field_value), style = MaterialTheme.typography.titleSmall)
+                val kinds = listOf(ValueKind.NONE, ValueKind.PERCENT)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    kinds.forEachIndexed { index, kind ->
+                        SegmentedButton(
+                            selected = state.valueKind == kind,
+                            onClick = { viewModel.setValueKind(kind) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
+                            icon = {},
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (kind == ValueKind.NONE) R.string.value_none else R.string.value_percent,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                }
+                if (state.valueKind != ValueKind.NONE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.valueText,
+                            onValueChange = viewModel::setValueText,
+                            label = { Text(stringResource(R.string.field_value_number)) },
+                            suffix = { Text("%") },
+                            isError = state.valueError,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        var ofMenu by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
+                            expanded = ofMenu,
+                            onExpandedChange = { ofMenu = it },
+                            modifier = Modifier.weight(1.6f),
+                        ) {
+                            OutlinedTextField(
+                                value = stringResource(
+                                    if (state.ofCustom) R.string.value_of_other_field else R.string.value_of_total_field,
                                 ),
-                                maxLines = 1,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.field_value_of)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ofMenu) },
+                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                             )
-                        },
-                    )
+                            ExposedDropdownMenu(expanded = ofMenu, onDismissRequest = { ofMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.value_of_total)) },
+                                    onClick = {
+                                        ofMenu = false
+                                        viewModel.setOfCustom(false)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.value_of_other)) },
+                                    onClick = {
+                                        ofMenu = false
+                                        viewModel.setOfCustom(true)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (state.valueError) {
+                        Text(
+                            stringResource(R.string.value_weight_required),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (state.ofCustom) {
+                        OutlinedTextField(
+                            value = state.ofText,
+                            onValueChange = viewModel::setOfText,
+                            label = { Text(stringResource(R.string.value_of_custom)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-            }
-            if (state.valueKind != ValueKind.NONE) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = state.valueText,
-                        onValueChange = viewModel::setValueText,
-                        label = { Text(stringResource(R.string.field_value_number)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = state.valueOf,
-                        onValueChange = viewModel::setValueOf,
-                        label = { Text(stringResource(R.string.field_value_of)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                    )
-                }
-            }
 
-            SuggestionChipsRow(
-                suggestions.values.take(3).map { v ->
-                    val label = ValueFormats.label(v.kind, v.value, v.of).orEmpty()
-                    val selected = state.valueKind == v.kind &&
-                        state.valueText.trim().replace(',', '.').toDoubleOrNull() == v.value &&
-                        state.valueOf.trim() == v.of
-                    ChipItem(label, selected) { viewModel.applyValue(v) }
-                },
-            )
-
-            if (state.valueKind == ValueKind.PERCENT) {
-                OutlinedTextField(
-                    value = state.gradeText,
-                    onValueChange = viewModel::setGradeText,
-                    label = { Text(stringResource(R.string.field_grade)) },
-                    isError = state.gradeError,
-                    supportingText = { if (state.gradeError) Text(stringResource(R.string.grade_invalid)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                SuggestionChipsRow(
+                    suggestions.values.take(3).map { v ->
+                        val label = ValueFormats.label(v.kind, v.value, v.of).orEmpty()
+                        val selected = state.valueKind == v.kind &&
+                            state.valueText.trim().replace(',', '.').toDoubleOrNull() == v.value &&
+                            ValueOf.normalize(if (state.ofCustom) state.ofText else ValueOf.TOTAL) == ValueOf.normalize(v.of)
+                        ChipItem(label, selected) { viewModel.applyValue(v) }
+                    },
                 )
-            }
+
+                if (state.valueKind == ValueKind.PERCENT) {
+                    if (!state.partsOn) {
+                        OutlinedTextField(
+                            value = state.gradeText,
+                            onValueChange = viewModel::setGradeText,
+                            label = { Text(stringResource(R.string.field_grade)) },
+                            isError = state.gradeError,
+                            supportingText = { if (state.gradeError) Text(stringResource(R.string.grade_invalid)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    PartsSection(
+                        on = state.partsOn,
+                        mode = state.partsMode,
+                        parts = state.parts,
+                        summary = PartsMessages.summary(PartsMath.result(state.partsMode, draftInputs(state))),
+                        error = state.partsError,
+                        groups = PartSuggestions.groups(suggestions.parts, state.title),
+                        onToggle = viewModel::setPartsOn,
+                        onMode = viewModel::setPartsMode,
+                        onAdd = viewModel::addPart,
+                        onName = viewModel::setPartName,
+                        onAmount = viewModel::setPartAmount,
+                        onScore = viewModel::setPartScore,
+                        onMove = viewModel::movePart,
+                        onRemove = viewModel::removePart,
+                        onUse = viewModel::usePartSuggestion,
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -470,14 +533,12 @@ fun EditEventScreen(
 
             StepsSection(
                 steps = state.steps,
-                suggestions = suggestions.subtasks,
                 canComplete = state.status == EventStatus.PENDING,
                 onAdd = { viewModel.addStep(it) },
                 onToggle = viewModel::toggleStep,
                 onRename = viewModel::renameStep,
                 onMove = viewModel::moveStep,
                 onRemove = viewModel::removeStep,
-                onAddSuggested = viewModel::addSuggestedSteps,
                 onSaveAndComplete = {
                     viewModel.save { saved ->
                         completeTask(saved)

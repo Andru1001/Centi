@@ -16,7 +16,7 @@ object GradeMessages {
             val verdict = if (g.passed == true) "Aprobado" else "Desaprobado"
             return CourseLine("Nota final ${GradeMath.format2(final)} · $verdict")
         }
-        val head = "${ValueFormats.number(g.evaluatedWeight)}% evaluado · "
+        val head = "${GradeMath.format1(g.evaluatedWeight)}% evaluado · "
         val needed = g.needed ?: return CourseLine(head.trimEnd(' ', '·'))
         return when {
             needed <= 0.0 -> CourseLine(head + "¡Ya aprobaste, jefe!")

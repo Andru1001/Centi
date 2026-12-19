@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,19 +27,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -52,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,6 +78,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.andru1001.centi.R
@@ -79,10 +87,14 @@ import io.github.andru1001.centi.academic.CycleMath
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMath
 import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.PartsResult
 import io.github.andru1001.centi.academic.SimEval
 import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.GradePart
+import io.github.andru1001.centi.data.PartsMode
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.ui.components.AttachmentRow
 import io.github.andru1001.centi.ui.components.TypeChip
@@ -94,11 +106,6 @@ import io.github.andru1001.centi.ui.theme.LocalCentiColors
 import io.github.andru1001.centi.util.ValueFormats
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-
-fun parseWeight(text: String): Double? {
-    val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
-    return v.takeIf { !it.isNaN() && !it.isInfinite() && it > 0.0 && it <= 100.0 }
-}
 
 @Composable
 fun CourseDetailScreen(
@@ -114,12 +121,16 @@ fun CourseDetailScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var mergePicking by remember { mutableStateOf(false) }
+    var mergeTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var adding by remember { mutableStateOf(false) }
     var sessionEditing by remember { mutableStateOf<ClassSession?>(null) }
     var sessionAdding by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val mergedMessage = stringResource(R.string.course_merge_done)
     val noAppMessage = stringResource(R.string.files_open_failed)
     val updatedMessage: (Int) -> String = { n -> context.resources.getQuantityString(R.plurals.schedule_dates_updated, n, n) }
     val pickSyllabus = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -127,6 +138,9 @@ fun CourseDetailScreen(
             viewModel.attachSyllabus(uri) { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
         }
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flushPending() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.dropLive() }
 
     LaunchedEffect(ui.loaded, ui.course == null) {
         if (ui.loaded && ui.course == null) onBack()
@@ -150,8 +164,27 @@ fun CourseDetailScreen(
                     IconButton(onClick = { editing = true }) {
                         Icon(Icons.Default.Edit, contentDescription = "Editar curso")
                     }
-                    IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Borrar curso")
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.course_more))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.course_merge)) },
+                                enabled = ui.siblings.isNotEmpty(),
+                                onClick = {
+                                    menuOpen = false
+                                    mergePicking = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.course_delete)) },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -239,42 +272,34 @@ fun CourseDetailScreen(
                 EvaluationRow(
                     event = event,
                     week = event.week ?: ui.cycle?.let { CycleMath.weekOf(it.startEpochDay, it.weeks, event.dueDate) },
-                    onOpen = { onEditEvent(event.id) },
-                    onWeight = { viewModel.setWeight(event, it) },
-                    onGrade = { viewModel.setGrade(event, it) },
+                    onOpen = { viewModel.flushPending { onEditEvent(event.id) } },
+                    onWeight = { viewModel.typeWeight(event.id, it) },
+                    onGrade = { viewModel.typeGrade(event.id, it) },
+                    onClearGrade = { viewModel.clearGrade(event.id) },
                     simulating = ui.simulation != null,
                     simText = ui.simulation?.texts?.get(event.id).orEmpty(),
                     simError = ui.simulation?.errors?.contains(event.id) == true,
                     onSim = { viewModel.setSim(event.id, it) },
+                    partResult = ui.partResults[event.id],
                 )
+                val simUi = ui.simulation
+                if (simUi != null && ui.partResults.containsKey(event.id)) {
+                    ui.parts[event.id].orEmpty().filter { it.score == null }.forEach { part ->
+                        PartSimRow(
+                            mode = event.partsMode,
+                            part = part,
+                            text = simUi.partTexts[part.id].orEmpty(),
+                            error = simUi.partErrors.contains(part.id),
+                            onChange = { viewModel.setSimPart(part.id, it) },
+                        )
+                    }
+                }
                 HorizontalDivider()
             }
             item {
                 TextButton(onClick = { adding = true }, enabled = ui.cycle != null) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("Añadir evaluación", modifier = Modifier.padding(start = 8.dp))
-                }
-            }
-            if (ui.points.isNotEmpty()) {
-                item {
-                    Text(
-                        "Puntos (no cuentan para el promedio)",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-                items(ui.points, key = { "p${it.id}" }) { e ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onEditEvent(e.id) }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TypeChip(e.type)
-                        Text(e.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(ValueFormats.short(e.valueKind, e.value), fontWeight = FontWeight.Bold)
-                        e.grade?.let { Text("· ${ValueFormats.number(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
                 }
             }
         }
@@ -331,6 +356,70 @@ fun CourseDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    if (mergePicking) {
+        var picked by remember { mutableStateOf<Long?>(null) }
+        AlertDialog(
+            onDismissRequest = { mergePicking = false },
+            title = { Text(stringResource(R.string.course_merge_pick)) },
+            text = {
+                Column {
+                    ui.siblings.forEach { (c, n) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { picked = c.id }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = picked == c.id, onClick = { picked = c.id })
+                            Column(Modifier.padding(start = 4.dp)) {
+                                Text(c.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    pluralStringResource(R.plurals.course_n_tasks, n, n),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = picked != null,
+                    onClick = {
+                        val c = ui.siblings.firstOrNull { it.first.id == picked }?.first
+                        if (c != null) mergeTarget = c.id to c.name
+                        mergePicking = false
+                    },
+                ) { Text(stringResource(R.string.course_merge_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { mergePicking = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    mergeTarget?.let { (otherId, otherName) ->
+        AlertDialog(
+            onDismissRequest = { mergeTarget = null },
+            title = { Text(stringResource(R.string.course_merge_confirm_title)) },
+            text = { Text(stringResource(R.string.course_merge_confirm_text, otherName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    mergeTarget = null
+                    viewModel.merge(otherId) { n ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (n > 0) "$mergedMessage · ${updatedMessage(n)}" else mergedMessage,
+                            )
+                        }
+                    }
+                }) { Text(stringResource(R.string.course_merge_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { mergeTarget = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -462,35 +551,42 @@ private fun SimulationCard(ui: CourseDetailUi, sim: SimulationUi, onClear: () ->
 }
 
 @Composable
-private fun InlineNumberField(
+private fun LiveNumberField(
+    fieldKey: String,
     initial: String,
     suffix: String?,
     placeholder: String?,
-    validate: (String) -> Boolean,
+    allowBlank: Boolean,
+    isValid: (String) -> Boolean,
+    onType: (String) -> Unit,
     onCommit: (String) -> Unit,
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    var text by remember(initial) { mutableStateOf(initial) }
-    var error by remember(initial) { mutableStateOf(false) }
+    var text by rememberSaveable(fieldKey) { mutableStateOf(initial) }
+    var focused by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    LaunchedEffect(initial) {
+        if (!focused) {
+            text = initial
+            error = false
+        }
+    }
     fun commit() {
-        if (text.trim() == initial) {
-            error = false
-            return
+        when {
+            text.isBlank() && allowBlank -> onCommit(text)
+            text.isNotBlank() && isValid(text) -> onCommit(text)
+            else -> text = initial
         }
-        if (validate(text)) {
-            error = false
-            onCommit(text)
-        } else {
-            error = true
-        }
+        error = false
     }
     OutlinedTextField(
         value = text,
         onValueChange = {
             text = it
-            error = false
+            error = it.isNotBlank() && !isValid(it)
+            onType(it)
         },
         isError = error,
         singleLine = true,
@@ -498,14 +594,14 @@ private fun InlineNumberField(
         placeholder = placeholder?.let { { Text(it) } },
         textStyle = MaterialTheme.typography.bodyMedium,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            commit()
-            focus.clearFocus()
-        }),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         modifier = modifier
             .width(84.dp)
             .semantics { contentDescription = description }
-            .onFocusChanged { if (!it.isFocused) commit() },
+            .onFocusChanged {
+                if (focused && !it.isFocused) commit()
+                focused = it.isFocused
+            },
     )
 }
 
@@ -514,12 +610,14 @@ private fun EvaluationRow(
     event: Event,
     week: Int?,
     onOpen: () -> Unit,
-    onWeight: (Double) -> Unit,
-    onGrade: (Double?) -> Unit,
+    onWeight: (String) -> Unit,
+    onGrade: (String) -> Unit,
+    onClearGrade: () -> Unit,
     simulating: Boolean = false,
     simText: String = "",
     simError: Boolean = false,
     onSim: (String) -> Unit = {},
+    partResult: PartsResult? = null,
 ) {
     val simRow = simulating && event.grade == null
     Row(
@@ -543,6 +641,7 @@ private fun EvaluationRow(
             }
             val sub = listOfNotNull(
                 week?.let { "Sem. $it" },
+                if (event.valueKind == ValueKind.PERCENT && !ValueOf.isTotal(event.valueOf)) ValueOf.normalize(event.valueOf) else null,
                 if (event.isDone) null else "pendiente",
             ).joinToString(" · ")
             if (sub.isNotEmpty()) {
@@ -567,6 +666,8 @@ private fun EvaluationRow(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                 )
+            } else if (partResult != null) {
+                PartsGradeCell(partResult, Modifier.width(96.dp).padding(start = 12.dp))
             } else {
                 val tertiary = MaterialTheme.colorScheme.tertiary
                 val simDescription = stringResource(R.string.sim_field_desc)
@@ -590,23 +691,98 @@ private fun EvaluationRow(
                 )
             }
         } else {
-            InlineNumberField(
+            LiveNumberField(
+                fieldKey = "w${event.id}",
                 initial = ValueFormats.number(event.value ?: 0.0),
                 suffix = "%",
                 placeholder = null,
-                validate = { parseWeight(it) != null },
-                onCommit = { text -> parseWeight(text)?.let(onWeight) },
+                allowBlank = false,
+                isValid = { GradeInput.parseWeight(it) != null },
+                onType = onWeight,
+                onCommit = onWeight,
                 description = "Peso",
             )
-            InlineNumberField(
+            if (partResult != null) {
+                PartsGradeCell(partResult, Modifier.width(84.dp))
+            } else LiveNumberField(
+                fieldKey = "g${event.id}",
                 initial = event.grade?.let { ValueFormats.number(it) } ?: "",
                 suffix = null,
                 placeholder = "—",
-                validate = { it.isBlank() || GradeInput.parse(it) != null },
-                onCommit = { text -> onGrade(if (text.isBlank()) null else GradeInput.parse(text)) },
+                allowBlank = true,
+                isValid = { GradeInput.parse(it) != null },
+                onType = onGrade,
+                onCommit = { t -> if (t.isBlank()) onClearGrade() else onGrade(t) },
                 description = "Nota",
             )
         }
+    }
+}
+
+@Composable
+private fun PartsGradeCell(result: PartsResult, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            result.partial?.let { GradeMath.format1(it) } ?: "—",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        if (result.pending.isNotEmpty()) {
+            Text(
+                "${GradeMath.format1(result.fraction * 100)} %",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PartSimRow(
+    mode: PartsMode,
+    part: GradePart,
+    text: String,
+    error: Boolean,
+    onChange: (String) -> Unit,
+) {
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val description = stringResource(R.string.parts_sim_desc)
+    val label = if (mode == PartsMode.POINTS) {
+        "${part.name} (/${GradeMath.format1(part.weight)})"
+    } else {
+        "${part.name} (${GradeMath.format1(part.weight)} %)"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = onChange,
+            isError = error,
+            singleLine = true,
+            prefix = { Text("≈", color = tertiary) },
+            placeholder = { Text("¿?") },
+            textStyle = MaterialTheme.typography.bodyMedium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = tertiary,
+                unfocusedBorderColor = tertiary.copy(alpha = 0.6f),
+                cursorColor = tertiary,
+                focusedTextColor = tertiary,
+                unfocusedTextColor = tertiary,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            modifier = Modifier.width(96.dp).semantics { contentDescription = description },
+        )
     }
 }
 
@@ -628,7 +804,7 @@ private fun AddEvaluationDialog(
     var doneChecked by remember { mutableStateOf(false) }
 
     val week = weekText.toIntOrNull()?.takeIf { it in 1..weeks }
-    val weight = parseWeight(weightText)
+    val weight = GradeInput.parseWeight(weightText)
     val gradeOk = gradeText.isBlank() || GradeInput.parse(gradeText) != null
     val past = week != null && CycleMath.fridayOfWeek(startEpochDay, week).isBefore(today)
     val done = if (doneTouched) doneChecked else past
@@ -721,8 +897,8 @@ private fun previewEvent(id: Long, type: EventType, title: String, w: Double, g:
 @Composable
 private fun PreviewRows() {
     Column(Modifier.padding(16.dp)) {
-        EvaluationRow(previewEvent(1, EventType.EE, "Examen escrito 1", 20.0, 14.5, true), 3, {}, {}, {})
-        EvaluationRow(previewEvent(2, EventType.PR, "Práctica en laboratorio 2", 5.0, null, false), 6, {}, {}, {})
+        EvaluationRow(previewEvent(1, EventType.EE, "Examen escrito 1", 20.0, 14.5, true), 3, {}, {}, {}, {})
+        EvaluationRow(previewEvent(2, EventType.PR, "Práctica en laboratorio 2", 5.0, null, false), 6, {}, {}, {}, {})
     }
 }
 
@@ -740,7 +916,7 @@ private fun PreviewSimulation() {
     val sim = SimulationUi(grades, 14.5, 0, mapOf(2L to "15"), emptySet())
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SimulationCard(CourseDetailUi(loaded = true), sim, {}, {})
-        EvaluationRow(previewEvent(2, EventType.EE, "Examen final", 60.0, null, false), 12, {}, {}, {}, true, "15", false, {})
+        EvaluationRow(previewEvent(2, EventType.EE, "Examen final", 60.0, null, false), 12, {}, {}, {}, {}, true, "15", false, {})
     }
 }
 

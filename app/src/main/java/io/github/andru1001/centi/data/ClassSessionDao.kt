@@ -32,4 +32,10 @@ interface ClassSessionDao {
 
     @Query("DELETE FROM class_sessions WHERE courseId = :courseId")
     suspend fun deleteByCourse(courseId: Long)
+
+    @Query("DELETE FROM class_sessions WHERE courseId = :from AND EXISTS (SELECT 1 FROM class_sessions AS k WHERE k.courseId = :to AND k.dayOfWeek = class_sessions.dayOfWeek AND k.startMinute = class_sessions.startMinute AND k.endMinute = class_sessions.endMinute)")
+    suspend fun deleteDuplicates(from: Long, to: Long)
+
+    @Query("UPDATE class_sessions SET courseId = :to WHERE courseId = :from")
+    suspend fun moveCourse(from: Long, to: Long)
 }

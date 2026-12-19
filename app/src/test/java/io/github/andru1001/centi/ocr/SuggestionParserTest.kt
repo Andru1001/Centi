@@ -171,11 +171,9 @@ class SuggestionParserTest {
             parse("Semana 7 (5% de la nota de EVC)").values,
         )
 
-    @Test fun value_pointsAbbrev() =
-        assertEquals(listOf(ValueSuggestion(ValueKind.POINTS, 8.0, "")), parse("Póster 8 p.").values)
+    @Test fun value_pointsAbbrev() = assertEquals(emptyList<ValueSuggestion>(), parse("Póster 8 p.").values)
 
-    @Test fun value_pointsDecimalComma() =
-        assertEquals(listOf(ValueSuggestion(ValueKind.POINTS, 2.5, "")), parse("vale 2,5 puntos").values)
+    @Test fun value_pointsDecimalComma() = assertEquals(emptyList<ValueSuggestion>(), parse("vale 2,5 puntos").values)
 
     @Test fun value_percentPlain() =
         assertEquals(listOf(ValueSuggestion(ValueKind.PERCENT, 100.0, "")), parse("100%").values)
@@ -201,7 +199,6 @@ class SuggestionParserTest {
             listOf(
                 ValueSuggestion(ValueKind.PERCENT, 5.0, "nota de EVC"),
                 ValueSuggestion(ValueKind.PERCENT, 15.0, "nota de EVC"),
-                ValueSuggestion(ValueKind.POINTS, 8.0, ""),
             ),
             s.values,
         )
@@ -213,38 +210,38 @@ class SuggestionParserTest {
         assertEquals(emptyList<LocalDate>(), s.dates)
     }
 
-    @Test fun subtasks_fromRubric() {
+    @Test fun parts_fromRubric() {
         assertEquals(
             listOf(
-                SubtaskSuggestion("Póster", 8.0, "Entrega final"),
-                SubtaskSuggestion("Exposición", 12.0, "Entrega final"),
+                PartSuggestion("Póster", 8.0, "Entrega final"),
+                PartSuggestion("Exposición", 12.0, "Entrega final"),
             ),
-            parse(rubric).subtasks,
+            parse(rubric).parts,
         )
     }
 
-    @Test fun subtasks_withoutBullet() {
+    @Test fun parts_withoutBullet() {
         val text = rubric.replace("o Póster", "Póster").replace("o Exposición", "Exposición")
         assertEquals(
             listOf(
-                SubtaskSuggestion("Póster", 8.0, "Entrega final"),
-                SubtaskSuggestion("Exposición", 12.0, "Entrega final"),
+                PartSuggestion("Póster", 8.0, "Entrega final"),
+                PartSuggestion("Exposición", 12.0, "Entrega final"),
             ),
-            parse(text).subtasks,
+            parse(text).parts,
         )
     }
 
-    @Test fun subtasks_totalExcluded() {
+    @Test fun parts_totalExcluded() {
         val s = parse(rubric + "\nTotal 20 p.")
-        assertEquals(listOf("Póster", "Exposición"), s.subtasks.map { it.title })
+        assertEquals(listOf("Póster", "Exposición"), s.parts.map { it.title })
     }
 
-    @Test fun subtasks_noParentNeedsTwo() {
-        val two = parse("Informe 2,5 puntos\nVideo 3 p.").subtasks
+    @Test fun parts_noParentNeedsTwo() {
+        val two = parse("Informe 2,5 puntos\nVideo 3 p.").parts
         assertEquals(
-            listOf(SubtaskSuggestion("Informe", 2.5, null), SubtaskSuggestion("Video", 3.0, null)),
+            listOf(PartSuggestion("Informe", 2.5, null), PartSuggestion("Video", 3.0, null)),
             two,
         )
-        assertEquals(emptyList<SubtaskSuggestion>(), parse("Póster 8 p.").subtasks)
+        assertEquals(emptyList<PartSuggestion>(), parse("Póster 8 p.").parts)
     }
 }

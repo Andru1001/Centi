@@ -44,9 +44,9 @@ object SuggestionParser {
             .distinct()
             .take(MAX)
 
-        val subtasks = findSubtasks(cleaned, norms)
+        val parts = findParts(cleaned, norms)
 
-        val result = Suggestions(titles, types, subjects, dates, minutes, weeks, values, subtasks)
+        val result = Suggestions(titles, types, subjects, dates, minutes, weeks, values, parts)
         return if (result.isEmpty) Suggestions.EMPTY else result
     }
 
@@ -338,10 +338,6 @@ object SuggestionParser {
             }
             found += m.range.first to ValueSuggestion(ValueKind.PERCENT, v, of)
         }
-        for (m in VALUE_POINTS.findAll(norm)) {
-            val v = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: continue
-            found += m.range.first to ValueSuggestion(ValueKind.POINTS, v, "")
-        }
         return found.sortedBy { it.first }.map { it.second }
     }
 
@@ -445,14 +441,14 @@ object SuggestionParser {
         return (ranked.take(1) + deliverables + ranked.drop(1)).distinct().take(MAX)
     }
 
-    private const val MAX_SUBTASKS = 8
+    private const val MAX_PARTS = 8
     private val POINTS_TRAILER = Regex("^[)\\s.,;]*$")
     private val NOT_STEP_TITLE = Regex("^(?:total|nota|puntaje|puntos)\\b")
 
-    internal fun findSubtasks(lines: List<OcrLine>, norms: List<String>): List<SubtaskSuggestion> {
-        val out = ArrayList<SubtaskSuggestion>()
+    internal fun findParts(lines: List<OcrLine>, norms: List<String>): List<PartSuggestion> {
+        val out = ArrayList<PartSuggestion>()
         var parent: String? = null
-        var run = ArrayList<SubtaskSuggestion>()
+        var run = ArrayList<PartSuggestion>()
 
         fun close() {
             if (run.isNotEmpty() && (parent != null || run.size >= 2)) out += run
@@ -471,7 +467,7 @@ object SuggestionParser {
                 val tn = normalize(title)
                 if (letters(title) >= 3 && title.length <= 40 && !NOT_STEP_TITLE.containsMatchIn(tn)) {
                     val points = m.groupValues[1].replace(',', '.').toDoubleOrNull()
-                    run += SubtaskSuggestion(title, points, parent)
+                    run += PartSuggestion(title, points, parent)
                 } else {
                     close()
                     parent = null
@@ -499,6 +495,6 @@ object SuggestionParser {
         close()
 
         val seen = HashSet<String>()
-        return out.filter { seen.add(normalize(it.title)) }.take(MAX_SUBTASKS)
+        return out.filter { seen.add(normalize(it.title)) }.take(MAX_PARTS)
     }
 }

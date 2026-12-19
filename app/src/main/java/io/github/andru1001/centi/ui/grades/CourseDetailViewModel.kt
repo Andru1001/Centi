@@ -15,7 +15,10 @@ import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.academic.GradeInput
 import io.github.andru1001.centi.academic.GradeMessages
 import io.github.andru1001.centi.academic.GradeSimulation
+import io.github.andru1001.centi.academic.PartsMath
+import io.github.andru1001.centi.academic.PartsResult
 import io.github.andru1001.centi.academic.SimEval
+import io.github.andru1001.centi.academic.SimPart
 import android.net.Uri
 import io.github.andru1001.centi.data.Attachment
 import io.github.andru1001.centi.data.AttachmentKind
@@ -28,14 +31,21 @@ import io.github.andru1001.centi.data.Event
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.GradePart
+import io.github.andru1001.centi.data.PartsMode
 import io.github.andru1001.centi.data.ValueKind
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.files.AttachmentStore
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -48,7 +58,6 @@ data class CourseDetailUi(
     val line: CourseLine? = null,
     val warning: String? = null,
     val evaluations: List<Event> = emptyList(),
-    val points: List<Event> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val usedColors: Set<Int> = emptySet(),
 
@@ -59,6 +68,11 @@ data class CourseDetailUi(
     val recompute: List<DateChange> = emptyList(),
 
     val otherFinals: List<Pair<Int, Int>> = emptyList(),
+
+    val siblings: List<Pair<Course, Int>> = emptyList(),
+
+    val parts: Map<Long, List<GradePart>> = emptyMap(),
+    val partResults: Map<Long, PartsResult> = emptyMap(),
 
     val simulation: SimulationUi? = null,
 )
@@ -71,6 +85,35 @@ data class SimulationUi(
     val missing: Int,
     val texts: Map<Long, String>,
     val errors: Set<Long>,
+    val partTexts: Map<Long, String> = emptyMap(),
+    val partErrors: Set<Long> = emptySet(),
+)
+
+private data class Snapshot(
+    val courses: List<Course>,
+    val cycles: List<Cycle>,
+    val events: List<Event>,
+    val attachments: List<Attachment>,
+    val sessions: List<ClassSession>,
+    val parts: Map<Long, List<GradePart>>,
+)
+
+private data class Live(
+    val weights: Map<Long, Double> = emptyMap(),
+    val grades: Map<Long, Double?> = emptyMap(),
+) {
+    fun applyTo(e: Event): Event {
+        val w = weights[e.id]
+        val hasGrade = grades.containsKey(e.id)
+        if (w == null && !hasGrade) return e
+        return e.copy(value = w ?: e.value, grade = if (hasGrade) grades[e.id] else e.grade)
+    }
+}
+
+private data class Sim(
+    val on: Boolean = false,
+    val texts: Map<Long, String> = emptyMap(),
+    val partTexts: Map<Long, String> = emptyMap(),
 )
 
 class CourseDetailViewModel(
@@ -78,89 +121,157 @@ class CourseDetailViewModel(
     private val eventRepository: EventRepository,
     private val courseRepository: CourseRepository,
     private val store: AttachmentStore,
+    private val appScope: CoroutineScope,
 ) : ViewModel() {
 
-    private val simulating = MutableStateFlow(false)
-    private val simTexts = MutableStateFlow<Map<Long, String>>(emptyMap())
+    private val live = MutableStateFlow(Live())
+    private val sim = MutableStateFlow(Sim())
 
-    private val base: Flow<CourseDetailUi> = combine(
+    private val snapshot = combine(
         courseRepository.observeAllCourses(),
         courseRepository.observeCycles(),
-        eventRepository.observeAll(),
+        eventRepository.observeAllWithParts(),
         courseRepository.observeCourseAttachments(courseId),
         courseRepository.observeSessions(courseId),
-    ) { courses, cycles, events, attachments, sessions ->
-        val course = courses.firstOrNull { it.id == courseId }
-        if (course == null) {
-            CourseDetailUi(loaded = true)
-        } else {
-            val evals = evaluationsOf(course.id, events).sortedWith(compareBy({ it.dueDateEpochDay }, { it.id }))
-            val g = gradesOf(evals)
-            val cycle = cycles.firstOrNull { it.id == course.cycleId }
-            val slots = sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) }
-            val recompute = if (cycle == null) emptyList() else EstimatedDates.recompute(
-                cycle.startEpochDay, slots,
-                events.filter { it.courseId == course.id && !it.isDone && it.dateEstimated && it.week != null }
-                    .filter { it.week!! in 1..cycle.weeks }
-                    .map { EstimateTarget(it.id, it.week!!, it.dateRule, it.dueDateEpochDay, it.dueMinuteOfDay) },
+    ) { courses, cycles, withParts, attachments, sessions ->
+        Snapshot(courses, cycles, withParts.first, attachments, sessions, withParts.second)
+    }
+
+    val ui: StateFlow<CourseDetailUi> = combine(snapshot, live, sim) { s, l, m ->
+        buildUi(s, s.events.map(l::applyTo), m)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseDetailUi())
+
+    private fun buildUi(s: Snapshot, events: List<Event>, m: Sim): CourseDetailUi {
+        val course = s.courses.firstOrNull { it.id == courseId } ?: return CourseDetailUi(loaded = true)
+        val evals = evaluationsOf(course.id, events).sortedWith(compareBy({ it.dueDateEpochDay }, { it.id }))
+        val g = gradesOf(evals, s.parts)
+        val cycle = s.cycles.firstOrNull { it.id == course.cycleId }
+        val slots = s.sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) }
+        val recompute = if (cycle == null) emptyList() else EstimatedDates.recompute(
+            cycle.startEpochDay, slots,
+            events.filter { it.courseId == course.id && !it.isDone && it.dateEstimated && it.week != null }
+                .filter { it.week!! in 1..cycle.weeks }
+                .map { EstimateTarget(it.id, it.week!!, it.dateRule, it.dueDateEpochDay, it.dueMinuteOfDay) },
+        )
+        val pendingCards = events.count { it.courseId == course.id && !it.isDone }
+        val others = s.courses.filter { it.cycleId == course.cycleId && it.id != course.id }
+        val otherFinals = others.mapNotNull { c -> gradesOf(evaluationsOf(c.id, events), s.parts).rounded?.let { it to c.credits } }
+        val state = CourseDetailUi(
+            loaded = true,
+            course = course,
+            cycle = cycle,
+            grades = g,
+            line = GradeMessages.courseLine(g, pendingCards),
+            warning = GradeMessages.weightWarning(g.totalWeight),
+            evaluations = evals,
+            today = LocalDate.now(),
+            usedColors = others.map { it.colorIndex }.toSet(),
+            syllabus = s.attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
+            sessions = s.sessions,
+            recompute = recompute,
+            otherFinals = otherFinals,
+            siblings = others.map { c -> c to events.count { it.courseId == c.id } },
+            parts = s.parts,
+            partResults = evals.filter { it.partsMode != PartsMode.NONE }.associate { e ->
+                e.id to PartsMath.result(e.partsMode, partInputs(s.parts[e.id].orEmpty()))
+            },
+        )
+        if (!m.on) return state
+        val parsed = m.texts.mapValues { GradeInput.parse(it.value) }
+        val errors = m.texts.filter { it.value.isNotBlank() && parsed[it.key] == null }.keys
+        val partParsed = evals.filter { it.partsMode != PartsMode.NONE }.flatMap { e ->
+            s.parts[e.id].orEmpty().map { p -> p.id to PartsMath.parseScore(e.partsMode, p.weight, m.partTexts[p.id].orEmpty()) }
+        }.toMap()
+        val partErrors = m.partTexts.filter { it.value.isNotBlank() && partParsed[it.key] == null }.keys
+        val simEvals = evals.map { e ->
+            SimEval(
+                e.id, e.value ?: 0.0, e.grade, parsed[e.id], e.partsMode,
+                s.parts[e.id].orEmpty().map { p -> SimPart(p.id, p.name, p.weight, p.score, partParsed[p.id]) },
             )
-            val pendingCards = events.count { it.courseId == course.id && !it.isDone }
-            CourseDetailUi(
-                loaded = true,
-                course = course,
-                cycle = cycle,
-                grades = g,
-                line = GradeMessages.courseLine(g, pendingCards),
-                warning = GradeMessages.weightWarning(g.totalWeight),
-                evaluations = evals,
-                points = events.filter {
-                    it.courseId == course.id && it.type.isAcademic && it.valueKind == ValueKind.POINTS
-                }.sortedBy { it.dueDateEpochDay },
-                today = LocalDate.now(),
-                usedColors = courses.filter { it.cycleId == course.cycleId && it.id != course.id }
-                    .map { it.colorIndex }.toSet(),
-                syllabus = attachments.lastOrNull { it.kind == AttachmentKind.SYLLABUS },
-                sessions = sessions,
-                recompute = recompute,
-                otherFinals = courses.filter { it.cycleId == course.cycleId && it.id != course.id }
-                    .mapNotNull { c -> gradesOf(evaluationsOf(c.id, events)).rounded?.let { it to c.credits } },
-            )
+        }
+        val simGrades = GradeSimulation.course(simEvals)
+        return state.copy(
+            simulation = SimulationUi(
+                grades = simGrades,
+                average = GradeSimulation.cycleAverage(otherFinals, simGrades.rounded, course.credits),
+                missing = GradeSimulation.missing(simEvals),
+                texts = m.texts,
+                errors = errors,
+                partTexts = m.partTexts,
+                partErrors = partErrors,
+            ),
+        )
+    }
+
+    private val jobs = HashMap<String, Job>()
+    private val pending = LinkedHashMap<String, suspend () -> Unit>()
+
+    private fun schedule(key: String, delayMs: Long, action: suspend () -> Unit) {
+        pending[key] = action
+        jobs.remove(key)?.cancel()
+        jobs[key] = viewModelScope.launch {
+            delay(delayMs)
+            pending.remove(key)?.invoke()
         }
     }
 
-    val ui: StateFlow<CourseDetailUi> = combine(base, simulating, simTexts) { state, on, texts ->
-        val course = state.course
-        if (!on || course == null) {
-            state
-        } else {
-            val parsed = texts.mapValues { GradeInput.parse(it.value) }
-            val errors = texts.filter { it.value.isNotBlank() && parsed[it.key] == null }.keys
-            val sim = GradeSimulation.course(
-                state.evaluations.map { SimEval(it.id, it.value ?: 0.0, it.grade, parsed[it.id]) },
-            )
-            state.copy(
-                simulation = SimulationUi(
-                    grades = sim,
-                    average = GradeSimulation.cycleAverage(state.otherFinals, sim.rounded, course.credits),
-                    missing = state.evaluations.count { it.grade == null && parsed[it.id] == null },
-                    texts = texts,
-                    errors = errors,
-                ),
-            )
+    private fun takePending(): List<suspend () -> Unit> {
+        jobs.values.forEach { it.cancel() }
+        jobs.clear()
+        val list = pending.values.toList()
+        pending.clear()
+        return list
+    }
+
+    fun typeWeight(id: Long, text: String) {
+        val v = GradeInput.parseWeight(text) ?: return
+        live.update { it.copy(weights = it.weights + (id to v)) }
+        schedule("w$id", LIVE_SAVE_MS) { eventRepository.getById(id)?.let { eventRepository.save(it.copy(value = v)) } }
+    }
+
+    fun typeGrade(id: Long, text: String) {
+        if (text.isBlank()) return
+        val g = GradeInput.parse(text) ?: return
+        live.update { it.copy(grades = it.grades + (id to g)) }
+        schedule("g$id", LIVE_SAVE_MS) { eventRepository.setGrade(id, g) }
+    }
+
+    fun clearGrade(id: Long) {
+        live.update { it.copy(grades = it.grades + (id to null)) }
+        schedule("g$id", 0L) { eventRepository.setGrade(id, null) }
+    }
+
+    fun flushPending(then: () -> Unit = {}) {
+        val list = takePending()
+        viewModelScope.launch {
+            list.forEach { it() }
+            then()
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CourseDetailUi())
+    }
+
+    fun dropLive() {
+        if (pending.isEmpty()) live.value = Live()
+    }
+
+    override fun onCleared() {
+        val list = takePending()
+        if (list.isNotEmpty()) appScope.launch { list.forEach { it() } }
+    }
 
     fun setSimulating(on: Boolean) {
-        simulating.value = on
-        if (!on) simTexts.value = emptyMap()
+        sim.value = if (on) sim.value.copy(on = true) else Sim()
     }
 
     fun setSim(id: Long, text: String) {
-        simTexts.value = simTexts.value + (id to text)
+        sim.update { it.copy(texts = it.texts + (id to text)) }
+    }
+
+    fun setSimPart(partId: Long, text: String) {
+        sim.update { it.copy(partTexts = it.partTexts + (partId to text)) }
     }
 
     fun clearSim() {
-        simTexts.value = emptyMap()
+        sim.update { it.copy(texts = emptyMap(), partTexts = emptyMap()) }
     }
 
     fun attachSyllabus(uri: Uri, onError: (String) -> Unit) {
@@ -204,12 +315,23 @@ class CourseDetailViewModel(
         }
     }
 
-    fun setWeight(event: Event, weight: Double) {
-        viewModelScope.launch { eventRepository.save(event.copy(value = weight)) }
-    }
-
-    fun setGrade(event: Event, grade: Double?) {
-        viewModelScope.launch { eventRepository.setGrade(event.id, grade) }
+    fun merge(otherId: Long, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            val merged = courseRepository.mergeCourses(courseId, otherId) ?: return@launch
+            val cycle = courseRepository.observeCycles().first().firstOrNull { it.id == merged.cycleId }
+            var n = 0
+            if (cycle != null) {
+                val sessions = courseRepository.getSessions(courseId)
+                val targets = eventRepository.getEstimatedPending(courseId).filter { it.week != null && it.week in 1..cycle.weeks }
+                val changes = EstimatedDates.recompute(
+                    cycle.startEpochDay,
+                    sessions.map { SessionSlot(it.dayOfWeek, it.startMinute) },
+                    targets.map { EstimateTarget(it.id, it.week!!, it.dateRule, it.dueDateEpochDay, it.dueMinuteOfDay) },
+                )
+                n = eventRepository.applyDateChanges(changes)
+            }
+            onDone(n)
+        }
     }
 
     fun addEvaluation(
@@ -237,7 +359,7 @@ class CourseDetailViewModel(
                     notes = "",
                     valueKind = ValueKind.PERCENT,
                     value = weight,
-                    valueOf = "de la nota",
+                    valueOf = ValueOf.TOTAL,
                     createdAt = now,
                     courseId = course.id,
                     status = if (done) EventStatus.DONE else EventStatus.PENDING,
@@ -252,10 +374,15 @@ class CourseDetailViewModel(
     }
 
     companion object {
+        const val LIVE_SAVE_MS = 400L
+
         fun factory(courseId: Long) = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CentiApp).container
-                CourseDetailViewModel(courseId, container.repository, container.courseRepository, container.attachmentStore)
+                CourseDetailViewModel(
+                    courseId, container.repository, container.courseRepository, container.attachmentStore,
+                    container.applicationScope,
+                )
             }
         }
     }

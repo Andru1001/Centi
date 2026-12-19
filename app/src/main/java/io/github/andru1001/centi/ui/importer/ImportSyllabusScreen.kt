@@ -35,6 +35,9 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,6 +97,7 @@ class ImportActions(
     val onCredits: (Int) -> Unit = {},
     val onColor: (Int) -> Unit = {},
     val onCycle: (Long) -> Unit = {},
+    val onTarget: (Long?) -> Unit = {},
     val onInclude: (Int, Boolean) -> Unit = { _, _ -> },
     val onEditRow: (Int, String, EventType, Int?, Double) -> Unit = { _, _, _, _, _ -> },
     val onDate: (Int, LocalDate) -> Unit = { _, _ -> },
@@ -127,6 +131,7 @@ fun ImportSyllabusScreen(
             onCredits = viewModel::setCredits,
             onColor = viewModel::setColor,
             onCycle = viewModel::selectCycle,
+            onTarget = viewModel::selectTarget,
             onInclude = viewModel::setInclude,
             onEditRow = viewModel::editRow,
             onDate = viewModel::setDate,
@@ -367,6 +372,45 @@ private fun CycleSelector(ui: ImportUi, onCycle: (Long) -> Unit) {
 }
 
 @Composable
+private fun TargetSelector(ui: ImportUi, onTarget: (Long?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val current = ui.courses.firstOrNull { it.id == ui.existingCourseId }
+    val ordered = ui.courses.sortedByDescending { it.id == ui.suggestedCourseId }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = current?.name ?: stringResource(R.string.import_target_new),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.import_target)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.import_target_new)) },
+                onClick = {
+                    open = false
+                    onTarget(null)
+                },
+            )
+            ordered.forEach { c ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (c.id == ui.suggestedCourseId) stringResource(R.string.import_target_suggested, c.name) else c.name,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        onTarget(c.id)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CourseCard(ui: ImportUi, actions: ImportActions) {
     val dark = LocalCentiColors.current.dark
     val accent = CourseColors.of(ui.colorIndex).accent(dark)
@@ -379,25 +423,17 @@ private fun CourseCard(ui: ImportUi, actions: ImportActions) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(16.dp).clip(CircleShape).background(accent))
-                if (isNew) {
-                    OutlinedTextField(
-                        value = ui.courseName,
-                        onValueChange = actions.onCourseName,
-                        label = { Text(stringResource(R.string.course_name)) },
-                        isError = ui.courseName.isBlank(),
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Text(
-                        ui.courseName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                OutlinedTextField(
+                    value = ui.courseName,
+                    onValueChange = actions.onCourseName,
+                    label = { Text(stringResource(R.string.course_name)) },
+                    isError = ui.courseName.isBlank(),
+                    modifier = Modifier.weight(1f),
+                )
             }
+            TargetSelector(ui, actions.onTarget)
             Text(
-                text = if (isNew) "Nuevo curso · color asignado automáticamente" else "Curso existente",
+                text = stringResource(if (isNew) R.string.import_target_new_hint else R.string.import_target_existing_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

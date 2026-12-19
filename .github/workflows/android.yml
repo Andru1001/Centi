@@ -20,7 +20,7 @@ jobs:
       - run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
       - name: Esquema Room (revisión)
         if: always()
-        run: cat app/schemas/io.github.andru1001.centi.data.AppDatabase/3.json || true
+        run: cat app/schemas/io.github.andru1001.centi.data.AppDatabase/4.json || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

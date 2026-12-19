@@ -8,6 +8,7 @@ import io.github.andru1001.centi.data.EventDao
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.MIGRATION_1_2
 import io.github.andru1001.centi.data.MIGRATION_2_3
+import io.github.andru1001.centi.data.MIGRATION_3_4
 import io.github.andru1001.centi.data.SeedCallback
 import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.reminders.NotificationHelper
@@ -25,7 +26,7 @@ class AppContainer(context: Context) {
 
     val database: AppDatabase =
         Room.databaseBuilder(appContext, AppDatabase::class.java, "centi.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .addCallback(SeedCallback)
             .build()
     val eventDao: EventDao = database.eventDao()
@@ -40,7 +41,7 @@ class AppContainer(context: Context) {
     )
     val attachmentStore = AttachmentStore(appContext)
     val repository = EventRepository(
-        database, eventDao, database.subtaskDao(), database.attachmentDao(), attachmentStore, reminderScheduler,
+        database, eventDao, database.subtaskDao(), database.attachmentDao(), database.gradePartDao(), attachmentStore, reminderScheduler,
     )
     val courseRepository = CourseRepository(
         database, database.courseDao(), database.cycleDao(), eventDao,

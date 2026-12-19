@@ -82,10 +82,25 @@ class CourseRepository(
         store.delete(listOf(a.fileName))
     }
 
-    suspend fun findMatch(cycleId: Long, name: String, code: String): Course? {
-        val key = CourseNames.key(name)
-        return courseDao.getByCycle(cycleId).firstOrNull {
-            (code.isNotBlank() && it.code == code) || CourseNames.key(it.name) == key
-        }
+    suspend fun mergeCourses(keepId: Long, otherId: Long): Course? = db.withTransaction {
+        if (keepId == otherId) return@withTransaction null
+        val keep = courseDao.getById(keepId) ?: return@withTransaction null
+        val other = courseDao.getById(otherId) ?: return@withTransaction null
+        if (keep.cycleId != other.cycleId) return@withTransaction null
+        val m = CourseMerge.merge(keep.ref(), other.ref())
+        eventDao.moveCourse(otherId, keepId)
+        sessionDao.deleteDuplicates(otherId, keepId)
+        sessionDao.moveCourse(otherId, keepId)
+        attachmentDao.moveCourse(otherId, keepId)
+        courseDao.delete(other)
+        val updated = keep.copy(
+            name = m.name,
+            shortName = m.shortName,
+            code = m.code,
+            credits = m.credits,
+            scheduleName = m.scheduleName,
+        )
+        courseDao.update(updated)
+        updated
     }
 }

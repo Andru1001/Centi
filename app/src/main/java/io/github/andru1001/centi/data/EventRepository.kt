@@ -2,9 +2,12 @@ package io.github.andru1001.centi.data
 
 import androidx.room.withTransaction
 import io.github.andru1001.centi.academic.DateChange
+import io.github.andru1001.centi.academic.PartInput
+import io.github.andru1001.centi.academic.PartsMath
 import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
@@ -14,6 +17,7 @@ class EventRepository(
     private val dao: EventDao,
     private val subtaskDao: SubtaskDao,
     private val attachmentDao: AttachmentDao,
+    private val partDao: GradePartDao,
     private val store: AttachmentStore,
     private val scheduler: ReminderScheduler,
 ) {
@@ -21,6 +25,22 @@ class EventRepository(
     private val mutex = Mutex()
 
     fun observeAll(): Flow<List<Event>> = dao.observeAll()
+
+    fun observeAllWithParts(): Flow<Pair<List<Event>, Map<Long, List<GradePart>>>> =
+        combine(dao.observeAll(), partDao.observeAll()) { e, p -> e to p.groupBy { it.eventId } }
+
+    fun observeParts(eventId: Long): Flow<List<GradePart>> = partDao.observeByEvent(eventId)
+
+    suspend fun getParts(eventId: Long): List<GradePart> = partDao.getByEvent(eventId)
+
+    suspend fun setPartScores(eventId: Long, scores: Map<Long, Double?>) {
+        db.withTransaction {
+            scores.forEach { (id, score) -> partDao.setScore(id, score) }
+            val e = dao.getById(eventId) ?: return@withTransaction
+            val parts = partDao.getByEvent(eventId).map { PartInput(it.name, it.weight, it.score) }
+            dao.setGrade(eventId, PartsMath.result(e.partsMode, parts).final)
+        }
+    }
 
     fun observePendingBetween(start: LocalDate, end: LocalDate): Flow<List<Event>> =
         dao.observePendingBetween(start.toEpochDay(), end.toEpochDay())
@@ -44,6 +64,7 @@ class EventRepository(
         event: Event,
         steps: List<SubtaskDraft>,
         files: AttachmentChanges,
+        parts: List<PartValue> = emptyList(),
     ): Long {
         var removedNames: List<String> = emptyList()
         val id = db.withTransaction {
@@ -72,6 +93,14 @@ class EventRepository(
                         ),
                     )
                 }
+            }
+            partDao.deleteByEvent(id)
+            if (event.partsMode != PartsMode.NONE) {
+                partDao.insertAll(
+                    parts.mapIndexed { i, p ->
+                        GradePart(eventId = id, position = i, name = p.name, weight = p.weight, score = p.score)
+                    },
+                )
             }
             val removed = attachmentDao.getByEvent(id).filter { it.id in files.removedIds }
             removed.forEach { attachmentDao.deleteById(it.id) }
@@ -104,6 +133,7 @@ class EventRepository(
         val names = db.withTransaction {
             val n = attachmentDao.getByEvent(event.id).map { it.fileName }
             subtaskDao.deleteByEvent(event.id)
+            partDao.deleteByEvent(event.id)
             attachmentDao.deleteByEvent(event.id)
             dao.delete(event)
             n

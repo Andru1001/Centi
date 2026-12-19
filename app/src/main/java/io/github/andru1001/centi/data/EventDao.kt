@@ -50,4 +50,7 @@ interface EventDao {
 
     @Query("UPDATE events SET courseId = NULL WHERE courseId = :courseId")
     suspend fun detachCourse(courseId: Long)
+
+    @Query("UPDATE events SET courseId = :to WHERE courseId = :from")
+    suspend fun moveCourse(from: Long, to: Long)
 }

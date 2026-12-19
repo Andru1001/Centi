@@ -15,6 +15,8 @@ import io.github.andru1001.centi.CentiApp
 import io.github.andru1001.centi.academic.EstimatedDate
 import io.github.andru1001.centi.academic.EstimatedDates
 import io.github.andru1001.centi.academic.GradeInput
+import io.github.andru1001.centi.academic.PartInput
+import io.github.andru1001.centi.academic.PartsMath
 import io.github.andru1001.centi.academic.SessionSlot
 import io.github.andru1001.centi.data.AttachmentChanges
 import io.github.andru1001.centi.data.AttachmentDraft
@@ -22,6 +24,8 @@ import io.github.andru1001.centi.data.ClassSession
 import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseNames
 import io.github.andru1001.centi.data.CourseRepository
+import io.github.andru1001.centi.data.ref
+import io.github.andru1001.centi.schedule.CourseLookup
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.DateRule
 import io.github.andru1001.centi.data.Event
@@ -29,12 +33,16 @@ import io.github.andru1001.centi.data.EventCategory
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.EventStatus
 import io.github.andru1001.centi.data.EventType
+import io.github.andru1001.centi.data.PartDraft
+import io.github.andru1001.centi.data.PartValue
+import io.github.andru1001.centi.data.PartsMode
 import io.github.andru1001.centi.data.SubtaskDraft
 import io.github.andru1001.centi.data.ValueKind
 import io.github.andru1001.centi.files.AttachmentStore
 import io.github.andru1001.centi.files.StoredFile
-import io.github.andru1001.centi.ocr.SubtaskSuggestion
+import io.github.andru1001.centi.ocr.PartGroup
 import io.github.andru1001.centi.util.ValueFormats
+import io.github.andru1001.centi.util.ValueOf
 import io.github.andru1001.centi.ocr.ImageLoader
 import io.github.andru1001.centi.ocr.OcrLine
 import io.github.andru1001.centi.ocr.PdfLoader
@@ -79,7 +87,13 @@ data class EditUiState(
     val notes: String = "",
     val valueKind: ValueKind = ValueKind.NONE,
     val valueText: String = "",
-    val valueOf: String = "",
+    val ofCustom: Boolean = false,
+    val ofText: String = "",
+    val partsOn: Boolean = false,
+    val partsMode: PartsMode = PartsMode.PERCENT,
+    val parts: List<PartDraft> = emptyList(),
+    val valueError: Boolean = false,
+    val partsError: Boolean = false,
     val notFound: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val titleError: Boolean = false,
@@ -163,7 +177,16 @@ class EditEventViewModel(
                         notes = e.notes,
                         valueKind = e.valueKind,
                         valueText = e.value?.let { ValueFormats.number(it) }.orEmpty(),
-                        valueOf = e.valueOf,
+                        ofCustom = e.valueKind == ValueKind.PERCENT && !ValueOf.isTotal(e.valueOf),
+                        ofText = if (e.valueKind == ValueKind.PERCENT && !ValueOf.isTotal(e.valueOf)) e.valueOf else "",
+                        partsOn = e.partsMode != PartsMode.NONE,
+                        partsMode = if (e.partsMode == PartsMode.NONE) PartsMode.PERCENT else e.partsMode,
+                        parts = repository.getParts(e.id).map {
+                            PartDraft(
+                                it.id, it.name, ValueFormats.number(it.weight),
+                                it.score?.let(ValueFormats::number).orEmpty(),
+                            )
+                        },
                         createdAt = e.createdAt,
                         steps = repository.getSubtasks(e.id).map {
                             SubtaskDraft(it.id, it.id, it.title, it.done, it.points)
@@ -199,8 +222,10 @@ class EditEventViewModel(
     }
 
     fun suggestCourse(name: String) {
-        val match = courses.value.firstOrNull { CourseNames.key(it.name) == CourseNames.key(name) }
-        if (match != null) setCourse(match.id)
+        val cycleId = currentCycle.value?.id
+        val pool = courses.value.filter { cycleId == null || it.cycleId == cycleId }
+        val match = CourseLookup.forSyllabus(name, "", pool.map { it.ref() })
+        if (match != null) setCourse(match)
         else _state.update { it.copy(courseId = null, newCourseName = CourseNames.prettify(name)) }
     }
 
@@ -240,12 +265,86 @@ class EditEventViewModel(
     fun setGradeText(v: String) = _state.update { it.copy(gradeText = v, gradeError = false) }
     fun setMinuteOfDay(v: Int) = _state.update { it.copy(minuteOfDay = v) }
     fun setNotes(v: String) = _state.update { it.copy(notes = v) }
-    fun setValueKind(v: ValueKind) = _state.update { it.copy(valueKind = v) }
-    fun setValueText(v: String) = _state.update { it.copy(valueText = v) }
-    fun setValueOf(v: String) = _state.update { it.copy(valueOf = v) }
+    fun setValueKind(v: ValueKind) = _state.update { it.copy(valueKind = v, valueError = false) }
+    fun setValueText(v: String) = _state.update { it.copy(valueText = v, valueError = false) }
+    fun setOfCustom(v: Boolean) = _state.update { it.copy(ofCustom = v) }
+    fun setOfText(v: String) = _state.update { it.copy(ofText = v) }
 
     fun applyValue(v: ValueSuggestion) = _state.update {
-        it.copy(valueKind = v.kind, valueText = ValueFormats.number(v.value), valueOf = v.of)
+        val custom = !ValueOf.isTotal(v.of)
+        it.copy(
+            valueKind = ValueKind.PERCENT,
+            valueText = ValueFormats.number(v.value),
+            ofCustom = custom,
+            ofText = if (custom) ValueOf.normalize(v.of) else "",
+            valueError = false,
+        )
+    }
+
+    fun setPartsOn(on: Boolean) = _state.update {
+        it.copy(
+            partsOn = on,
+            valueKind = if (on && it.valueKind == ValueKind.NONE) ValueKind.PERCENT else it.valueKind,
+            parts = if (on && it.parts.isEmpty()) List(2) { blankPart() } else it.parts,
+            partsError = false,
+        )
+    }
+
+    fun setPartsMode(mode: PartsMode) = _state.update { st ->
+        if (st.partsMode == mode) return@update st
+        st.copy(
+            partsMode = mode,
+            partsError = false,
+            parts = st.parts.map { d ->
+                val amount = PartsMath.parseAmount(st.partsMode, d.amountText)
+                val score = PartsMath.parseScore(st.partsMode, amount, d.scoreText)
+                val (a, sc) = PartsMath.convert(st.partsMode, mode, amount, score)
+                d.copy(
+                    amountText = a?.let { ValueFormats.number(it) } ?: d.amountText,
+                    scoreText = sc?.let { ValueFormats.number(it) } ?: d.scoreText,
+                )
+            },
+        )
+    }
+
+    private fun blankPart() = PartDraft(nextKey--, "", "", "")
+
+    fun addPart() = _state.update { it.copy(parts = it.parts + blankPart()) }
+
+    private fun updatePart(key: Long, f: (PartDraft) -> PartDraft) =
+        _state.update { st -> st.copy(parts = st.parts.map { if (it.key == key) f(it) else it }, partsError = false) }
+
+    fun setPartName(key: Long, v: String) = updatePart(key) { it.copy(name = v) }
+    fun setPartAmount(key: Long, v: String) = updatePart(key) { it.copy(amountText = v) }
+    fun setPartScore(key: Long, v: String) = updatePart(key) { it.copy(scoreText = v) }
+
+    fun movePart(key: Long, delta: Int) = _state.update { st ->
+        val list = st.parts.toMutableList()
+        val from = list.indexOfFirst { it.key == key }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return@update st
+        val item = list.removeAt(from)
+        list.add(to, item)
+        st.copy(parts = list)
+    }
+
+    fun removePart(key: Long) = _state.update { st -> st.copy(parts = st.parts.filter { it.key != key }, partsError = false) }
+
+    fun usePartSuggestion(group: PartGroup) {
+        _state.update { st ->
+            val empty = st.parts.all { it.name.isBlank() && it.amountText.isBlank() && it.scoreText.isBlank() }
+            val base = if (empty) emptyList() else st.parts
+            val have = base.map { CourseNames.key(it.name) }.toMutableSet()
+            val added = group.parts.filter { have.add(CourseNames.key(it.title)) }
+                .map { PartDraft(nextKey--, it.title, it.points?.let(ValueFormats::number).orEmpty(), "") }
+            st.copy(
+                partsOn = true,
+                partsMode = if (empty) PartsMode.POINTS else st.partsMode,
+                parts = base + added,
+                valueKind = if (st.valueKind == ValueKind.NONE) ValueKind.PERCENT else st.valueKind,
+                partsError = false,
+            )
+        }
     }
 
     private var nextKey = -1L
@@ -278,15 +377,6 @@ class EditEventViewModel(
     }
 
     fun removeStep(key: Long) = _state.update { st -> st.copy(steps = st.steps.filter { it.key != key }) }
-
-    fun addSuggestedSteps(list: List<SubtaskSuggestion>) {
-        _state.update { st ->
-            val have = st.steps.map { CourseNames.key(it.title) }.toMutableSet()
-            val added = list.filter { have.add(CourseNames.key(it.title)) }
-                .map { SubtaskDraft(nextKey--, null, it.title, false, it.points) }
-            st.copy(steps = st.steps + added)
-        }
-    }
 
     fun attach(uri: Uri) {
         viewModelScope.launch {
@@ -391,11 +481,39 @@ class EditEventViewModel(
     private fun EditUiState.valueNumber(): Double? =
         valueText.trim().replace(',', '.').toDoubleOrNull()
 
-    private fun EditUiState.toEvent(resolvedCourseId: Long?): Event {
+    private class ParsedParts(val values: List<PartValue>, val error: Boolean)
+
+    private fun parseParts(st: EditUiState): ParsedParts {
+        val rows = st.parts.filter { it.name.isNotBlank() || it.amountText.isNotBlank() || it.scoreText.isNotBlank() }
+        var error = false
+        val values = rows.mapIndexedNotNull { i, d ->
+            val amount = PartsMath.parseAmount(st.partsMode, d.amountText)
+            val score = if (d.scoreText.isBlank()) null else PartsMath.parseScore(st.partsMode, amount, d.scoreText)
+            if (amount == null || (d.scoreText.isNotBlank() && score == null)) {
+                error = true
+                null
+            } else {
+                PartValue(d.name.trim().ifBlank { "Parte ${i + 1}" }, amount, score)
+            }
+        }
+        return ParsedParts(values, error)
+    }
+
+    private fun EditUiState.toEvent(resolvedCourseId: Long?, parts: List<PartValue>): Event {
         val academic = type.isAcademic
         val number = valueNumber()
         val kind = if (!academic || number == null) ValueKind.NONE else valueKind
-        val grade = if (academic && kind == ValueKind.PERCENT) GradeInput.parse(gradeText) else null
+        val mode = if (kind == ValueKind.PERCENT && partsOn && parts.isNotEmpty()) partsMode else PartsMode.NONE
+        val grade = when {
+            mode != PartsMode.NONE -> PartsMath.result(mode, parts.map { PartInput(it.name, it.weight, it.score) }).final
+            academic && kind == ValueKind.PERCENT -> GradeInput.parse(gradeText)
+            else -> null
+        }
+        val of = when {
+            kind == ValueKind.NONE -> ""
+            ofCustom -> ValueOf.normalize(ofText)
+            else -> ValueOf.TOTAL
+        }
         val base = loaded
         return if (base != null) {
             base.copy(
@@ -406,12 +524,13 @@ class EditEventViewModel(
                 notes = notes,
                 valueKind = kind,
                 value = if (kind == ValueKind.NONE) null else number,
-                valueOf = if (kind == ValueKind.NONE) "" else valueOf.trim(),
+                valueOf = of,
                 courseId = resolvedCourseId,
                 dateEstimated = dateEstimated,
                 week = week,
                 dateRule = dateRule,
                 grade = if (kind == ValueKind.PERCENT) grade else base.grade,
+                partsMode = mode,
             )
         } else {
             Event(
@@ -422,13 +541,14 @@ class EditEventViewModel(
                 notes = notes,
                 valueKind = kind,
                 value = if (kind == ValueKind.NONE) null else number,
-                valueOf = if (kind == ValueKind.NONE) "" else valueOf.trim(),
+                valueOf = of,
                 createdAt = createdAt,
                 courseId = resolvedCourseId,
                 dateEstimated = dateEstimated,
                 week = week,
                 dateRule = dateRule,
                 grade = grade,
+                partsMode = mode,
             )
         }
     }
@@ -439,8 +559,21 @@ class EditEventViewModel(
             _state.update { it.copy(titleError = true) }
             return
         }
-        if (current.gradeText.isNotBlank() && GradeInput.parse(current.gradeText) == null) {
+        if (!current.partsOn && current.gradeText.isNotBlank() && GradeInput.parse(current.gradeText) == null) {
             _state.update { it.copy(gradeError = true) }
+            return
+        }
+        val splitting = current.type.isAcademic && current.valueKind == ValueKind.PERCENT && current.partsOn
+        if (splitting) {
+            val weight = current.valueNumber()
+            if (weight == null || weight <= 0.0) {
+                _state.update { it.copy(valueError = true) }
+                return
+            }
+        }
+        val parsedParts = if (splitting) parseParts(current) else ParsedParts(emptyList(), false)
+        if (parsedParts.error) {
+            _state.update { it.copy(partsError = true) }
             return
         }
         viewModelScope.launch {
@@ -461,7 +594,7 @@ class EditEventViewModel(
                     ),
                 )
             }
-            val event = current.toEvent(courseId)
+            val event = current.toEvent(courseId, parsedParts.values)
             val id = repository.saveWithExtras(
                 event,
                 current.steps,
@@ -469,6 +602,7 @@ class EditEventViewModel(
                     added = current.files.filter { it.isNew }.map { it.stored },
                     removedIds = current.removedFileIds,
                 ),
+                parsedParts.values,
             )
             saved = true
             onDone(event.copy(id = id))
@@ -511,3 +645,14 @@ class EditEventViewModel(
         }
     }
 }
+
+fun draftInputs(st: EditUiState): List<PartInput> =
+    st.parts.filter { it.name.isNotBlank() || it.amountText.isNotBlank() || it.scoreText.isNotBlank() }
+        .mapIndexed { i, d ->
+            val amount = PartsMath.parseAmount(st.partsMode, d.amountText) ?: 0.0
+            PartInput(
+                d.name.trim().ifBlank { "Parte ${i + 1}" },
+                amount,
+                if (d.scoreText.isBlank()) null else PartsMath.parseScore(st.partsMode, amount, d.scoreText),
+            )
+        }

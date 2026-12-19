@@ -14,6 +14,8 @@ import io.github.andru1001.centi.data.Course
 import io.github.andru1001.centi.data.CourseRepository
 import io.github.andru1001.centi.data.Cycle
 import io.github.andru1001.centi.data.Event
+import io.github.andru1001.centi.data.GradePart
+import io.github.andru1001.centi.ui.grades.evalsOf
 import io.github.andru1001.centi.data.EventRepository
 import io.github.andru1001.centi.data.SubtaskCount
 import io.github.andru1001.centi.data.ValueKind
@@ -41,12 +43,17 @@ data class TasksUi(
     val subtaskProgress: Map<Long, SubtaskCount> = emptyMap(),
 )
 
-fun computeRisks(courses: Collection<Course>, events: List<Event>, cycle: Cycle?): List<CourseRisk> {
+fun computeRisks(
+    courses: Collection<Course>,
+    events: List<Event>,
+    cycle: Cycle?,
+    parts: Map<Long, List<GradePart>>,
+): List<CourseRisk> {
     if (cycle == null) return emptyList()
     return courses.filter { it.cycleId == cycle.id }.mapNotNull { course ->
         val evals = events
             .filter { it.courseId == course.id && it.type.isAcademic && it.valueKind == ValueKind.PERCENT && it.value != null }
-            .map { Eval(it.value ?: 0.0, it.grade) }
+            .flatMap { evalsOf(it, parts) }
         val needed = GradeMath.course(evals).needed
         if (needed != null && needed > 13.0 && needed <= 20.0) CourseRisk(course.shortName, needed) else null
     }
@@ -61,12 +68,13 @@ class TasksViewModel(
     private val clock = MutableStateFlow(LocalDateTime.now())
 
     val ui: StateFlow<TasksUi> = combine(
-        repository.observeAll(),
+        repository.observeAllWithParts(),
         courseRepository.observeAllCourses(),
         courseRepository.observeCurrentCycle(),
         clock,
         repository.observeSubtaskCounts(),
-    ) { events, courses, cycle, now, counts ->
+    ) { withParts, courses, cycle, now, counts ->
+        val events = withParts.first
         val byId = courses.associateBy { it.id }
         TasksUi(
             pending = events.filter { !it.isDone },
@@ -76,7 +84,7 @@ class TasksViewModel(
             doneInCycle = doneInCycleCount(events, cycle),
             today = now.toLocalDate(),
             now = now,
-            risks = computeRisks(courses, events, cycle),
+            risks = computeRisks(courses, events, cycle, withParts.second),
             subtaskProgress = counts.associateBy { it.eventId },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUi())
